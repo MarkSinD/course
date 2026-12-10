@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Модуль 1. Как изменение доходит до выпуска — AI-driven PDLC</title>
+<style>
+/* Каркас курса. Без внешних зависимостей: открывается двойным кликом. */
+
+/* ---------- Переменные ---------- */
+:root {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+  --maxw: 720px;
+  --vizw: 880px;           /* схема и таблица на широком экране */
+  --side: 304px;
+  --bar: 56px;
+  --r: 14px;
+  --r-sm: 9px;
+
+  /* Каркас серый. Синий — только смысл на схеме: текущий шаг и главное (правило V6). */
+  --bg: #ffffff;
+  --bg-soft: #fafafa;      /* оглавление слева */
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;    /* настоящая вещь в pre, наведение */
+  --select: #ededef;       /* текущий урок в оглавлении */
+  --text: #18181b;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --strong: #d4d4d8;       /* рамка кнопки */
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --on-accent: #ffffff;
+
+  /* Цвета со смыслом (правило V6). Остальное — цвета текста и серое. */
+  --warn: #8a5300;   --warn-soft: #fff0d1;   /* найденная проблема */
+  --check: #18794e;  --check-soft: #e3f4ea;  /* только ответ теста: верный. Прогресс и «пройдено» — тёмные (V6) */
+  --bad: #b42318;    --bad-soft: #fde8e5;    /* неверный ответ */
+
+  --shadow: 0 1px 2px rgba(20, 20, 30, .05), 0 8px 24px rgba(20, 20, 30, .06);
+}
+
+:root[data-theme="dark"] {
+  --bg: #111113;
+  --bg-soft: #141416;
+  --surface: #18181b;
+  --surface-2: #232326;
+  --select: #27272a;
+  --text: #ededef;
+  --muted: #a1a1aa;
+  --line: #2a2a2e;
+  --strong: #3f3f46;
+  --accent: #7ea6ff;
+  --accent-soft: #1b2748;
+  --on-accent: #0e1220;
+
+  --warn: #f2b65a;   --warn-soft: #33270f;
+  --check: #57d08a;  --check-soft: #15291d;
+  --bad: #ff8a80;    --bad-soft: #351a18;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .28);
+}
+
+/* ---------- База ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 17px; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 16px); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.65;
+}
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; letter-spacing: -.015em; }
+h1 { font-size: clamp(1.8rem, 1.2rem + 2.6vw, 2.5rem); font-weight: 650; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+p, ul, ol, dl, figure, pre { margin: 0; }
+a { color: var(--text); text-decoration-color: var(--strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+code { font-family: var(--mono); font-size: .88em; background: var(--surface-2); padding: .1em .35em; border-radius: 5px; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
+[hidden] { display: none !important; }
+.nowrap { white-space: nowrap; }
+
+/* Настоящая вещь: чат, вывод тестов, логи, код. Только у неё серый фон. */
+pre {
+  padding: 10px 14px; border-radius: 8px; background: var(--surface-2);
+  font-family: var(--mono); font-size: .84rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+pre b { color: var(--accent); font-weight: 650; }
+mark { padding: .05em .3em; border-radius: 4px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Верхняя панель ---------- */
+.bar {
+  position: fixed; inset: 0 0 auto 0; height: var(--bar); z-index: 30;
+  display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.bar-title { font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; }
+.bar-spacer { flex: 1; }
+.bar-progress { display: flex; align-items: center; gap: 10px; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.bar-progress i { display: block; width: 72px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.bar-progress b { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--text); transition: width .4s; }
+
+.icon-btn {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.bar-menu { display: none; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h18v2.4H3zm0 5.8h18v2.4H3zm0 5.8h18V19H3z'/%3E%3C/svg%3E"); }
+.bar-theme { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2.4a7.6 7.6 0 0 0 0 15.2z'/%3E%3C/svg%3E"); }
+
+/* ---------- Оглавление слева ---------- */
+.side {
+  position: fixed; top: var(--bar); bottom: 0; left: 0; width: var(--side); z-index: 20;
+  overflow: auto; padding: 14px 10px 32px;
+  background: var(--bg-soft); border-right: 1px solid var(--line);
+}
+.side-mod > summary {
+  list-style: none; display: flex; gap: 10px; align-items: flex-start;
+  padding: 8px; border-radius: 10px; cursor: pointer;
+  font-size: .88rem; font-weight: 500; line-height: 1.3;
+}
+.side-mod > summary::-webkit-details-marker { display: none; }
+.side-mod > summary:hover { background: var(--surface-2); }
+.side-mod .num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: .74rem; font-weight: 500; border: 1px solid var(--line); color: var(--muted);
+}
+.side-mod[open] .num { border-color: var(--strong); color: var(--text); }
+.side-mod .cnt { margin-left: auto; padding-top: 3px; font-size: .74rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.side-mod ul { list-style: none; margin: 2px 0 10px; padding: 0 0 0 22px; }
+.side-mod a {
+  display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px;
+  color: var(--text); text-decoration: none; font-size: .84rem; line-height: 1.35;
+}
+.side-mod a:hover { background: var(--surface-2); }
+.side-mod a.is-stub { color: var(--muted); }
+.side-mod a.is-current { background: var(--select); font-weight: 500; }
+.dot { flex: none; width: 13px; height: 13px; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .55; }
+.is-done > .dot { opacity: 1; border-color: var(--text); background: var(--text); box-shadow: inset 0 0 0 2.5px var(--bg); }
+.side-intro .dot { visibility: hidden; }
+.side-foot { margin: 14px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: .8rem; }
+.side-foot a { color: var(--muted); }
+.scrim { display: none; }
+
+/* ---------- Колонка с текстом ---------- */
+main { margin-left: var(--side); padding: calc(var(--bar) + 44px) 24px 96px; }
+main > * { max-width: var(--maxw); margin-left: auto; margin-right: auto; }
+/* Ритм отступов — четыре ступени:
+   8 — внутри одной группы (заголовок урока и его время),
+   16 — между абзацами,
+   32 — между текстом и схемой, примером или термином: это отдельные вещи,
+   56 — между разделами. Заголовок раздела ближе к своему тексту, чем к прошлому разделу. */
+main > * + * { margin-top: 56px; }
+section > * + *, header:not(.bar) > * + *, .kit-demo > * + * { margin-top: 16px; }
+section > * + :is(figure, aside, .compare), section > :is(figure, aside, .compare) + * { margin-top: 32px; }
+section > h2 + * { margin-top: 12px; }
+.lesson-head > h1, .lesson-head > .meta { margin-top: 8px; }
+.lesson-head > .goal { margin-top: 20px; }
+@media (max-width: 520px) {
+  main > * + * { margin-top: 44px; }
+  section > * + :is(figure, aside, .compare), section > :is(figure, aside, .compare) + * { margin-top: 24px; }
+}
+
+@media (max-width: 1000px) {
+  main { margin-left: 0; padding-left: 18px; padding-right: 18px; }
+  .bar-menu { display: grid; }
+  .side { width: min(86vw, 330px); transform: translateX(-102%); visibility: hidden; transition: transform .25s, visibility .25s; box-shadow: var(--shadow); }
+  .nav-open .side { transform: none; visibility: visible; }
+  .nav-open .scrim { display: block; position: fixed; inset: var(--bar) 0 0 0; z-index: 15; background: rgba(0, 0, 0, .35); }
+}
+@media (max-width: 520px) {
+  html { font-size: 16px; }
+  .bar { gap: 8px; padding: 0 12px; }
+  .bar-progress { font-size: .75rem; }
+  .bar-progress i { display: none; }
+  .table-wrap table { table-layout: fixed; }
+  .table-wrap th, .table-wrap td { padding: 8px 4px; font-size: .86rem; overflow-wrap: anywhere; }
+}
+
+/* ---------- Шапка урока ---------- */
+.eyebrow { font-size: .88rem; font-weight: 500; color: var(--muted); }
+.lead { font-size: 1.12rem; color: var(--muted); }
+.meta { display: flex; gap: 14px; flex-wrap: wrap; }
+.time, .tag { font-size: .85rem; color: var(--muted); }
+.goal b { font-weight: 600; }
+
+/* ---------- Подписи блоков: мелкие серые заглавные, без рамок ---------- */
+.situation::before, .term::before, .example::before, .was::before, .now::before {
+  display: block; margin-bottom: 6px;
+  font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.situation::before { content: "Ситуация"; }
+.term::before { content: "Термин"; }
+.example::before { content: "Пример"; }
+.was::before { content: "Было"; }
+.now::before { content: "Стало"; color: var(--text); }
+.situation[data-label]::before, .term[data-label]::before, .example[data-label]::before,
+.was[data-label]::before, .now[data-label]::before { content: attr(data-label); }
+
+.situation { font-size: 1.05rem; }
+.example > * + * { margin-top: 10px; }
+
+/* ---------- Раздел ---------- */
+.lesson { counter-reset: part; }
+.part > h2 { display: flex; gap: 12px; align-items: baseline; }
+.part > h2::before {
+  counter-increment: part; content: counter(part);
+  flex: none; min-width: .9em; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.part ul, .part ol:not([class]), .summary ol { padding-left: 1.3em; }
+.part li + li { margin-top: 6px; }
+
+/* ---------- Было / стало ---------- */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.compare > * > * + * { margin-top: 6px; }
+.was { color: var(--muted); }
+@media (max-width: 560px) { .compare { grid-template-columns: 1fr; gap: 18px; } }
+
+/* ---------- Схема: без рамки, часть страницы ---------- */
+.viz > * + * { margin-top: 16px; }
+/* Текст — 720 px, чтобы строка читалась. Схема и таблица выходят за колонку, если есть место, — до 880 px.
+   Место — ширина окна без оглавления, полей и полосы прокрутки. */
+.viz {
+  --room: calc(100vw - var(--side) - 64px);
+  --over: clamp(0px, (var(--room) - var(--maxw)) / 2, (var(--vizw) - var(--maxw)) / 2);
+  margin-inline: calc(-1 * var(--over));
+}
+main > .viz { max-width: var(--vizw); margin-inline: auto; }
+/* Строка шага и подпись — по колонке текста: левый край текста урока не прыгает. */
+.viz > .stepper, .viz > figcaption { margin-inline: var(--over); }
+@media (max-width: 1000px) { .viz { --room: calc(100vw - 52px); } }
+.viz figcaption { font-size: .92rem; color: var(--muted); }
+
+/* Главное — синее, найденная проблема — жёлтая (правило V6). */
+.key { --c: var(--accent); --c-soft: var(--accent-soft); }
+.warn { --c: var(--warn); --c-soft: var(--warn-soft); }
+
+/* Широкая схема на телефоне прокручивается вбок (правило V14). */
+.wide { overflow-x: auto; overscroll-behavior-x: contain; }
+.wide > svg { min-width: 560px; }
+
+/* ---------- Схема на SVG: фигуры BPMN ---------- */
+.viz svg { display: block; width: 100%; height: auto; }
+.viz svg text { font-family: var(--font); font-size: 14px; fill: var(--text); }
+.viz svg .note { font-size: 13px; fill: var(--muted); }
+.viz svg .lane { font-weight: 600; fill: var(--muted); }
+.viz svg .rule { stroke: var(--line); stroke-width: 1; }
+.viz svg .shape { fill: var(--bg); stroke: var(--text); stroke-width: 1.2; transition: stroke .25s, fill .25s; }
+.viz svg .end .shape { stroke-width: 3; }
+.viz svg .flow { fill: none; stroke: var(--text); stroke-width: 1.2; }
+.viz svg .tip { fill: var(--text); }
+.viz svg .token { fill: var(--accent); }
+.viz svg .warn .shape { stroke: var(--warn); fill: var(--warn-soft); }
+/* Текущая фигура процесса — синяя. */
+.viz svg [data-id].is-now .shape, .viz svg .key .shape { stroke: var(--accent); stroke-width: 2; fill: var(--accent-soft); }
+.viz svg .end[data-id].is-now .shape, .viz svg .end.key .shape { stroke-width: 3; }
+/* Значок людей в круге выпуска: изменение дошло до клиентов. Синеет вместе с фигурой. */
+.viz svg .icon { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+.viz svg [data-id].is-now .icon, .viz svg .key .icon { stroke: var(--accent); }
+
+/* Сравнение подходов: строка — подход, столбец — вопрос. Текущая строка синяя целиком — её видно и при взгляде по столбцам.
+   Узкая таблица в три столбца сжимается, а не уезжает вбок. */
+.wide > table { min-width: 640px; }
+.wide > table:not(:has(th:nth-child(4))) { min-width: 0; }
+.viz td { vertical-align: middle; }
+.viz tr[data-step] > td { transition: color .25s; }
+.viz tr[data-step].is-now > td { color: var(--accent); }
+.viz [data-step].is-now .shape, .viz [data-step].is-now .icon { stroke: var(--accent); }
+.viz .beat { display: flex; align-items: center; gap: 10px; }
+.viz .beat svg { width: 240px; flex: none; }
+.viz tr[data-step] > td:first-child, .viz .beat { white-space: nowrap; }
+/* На телефоне строка сравнения — карточка: имя подхода, под ним ответы с вопросом из заголовка. */
+@media (max-width: 560px) {
+  .wide > table.cmp { min-width: 0; }
+  .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; }
+  .cmp thead { display: none; }
+  .cmp tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .cmp tr:last-child { border-bottom: 0; }
+  .cmp td { padding: 2px 0; border: 0; }
+  .cmp td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .cmp td .beat { margin-top: 4px; }
+  /* Карточки сравнения выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
+  .viz:has(table.cmp) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
+}
+
+/* ---------- Поток со стрелками ---------- */
+.flow { list-style: none; padding: 0; display: flex; gap: 32px; align-items: stretch; }
+.flow > li {
+  position: relative; flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 12px 10px; text-align: center;
+  border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
+  transition: opacity .35s;
+}
+.flow > li.key { border-width: 2px; }
+.flow > li > b { font-size: .95rem; font-weight: 600; line-height: 1.25; }
+.flow > li > small { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+.flow > li + li::before {
+  content: ""; position: absolute; top: 50%; left: -33px; width: 25px; height: 1.25px; background: var(--text);
+}
+.flow > li + li::after {
+  content: ""; position: absolute; top: 50%; left: -9px; margin-top: -4.5px;
+  border-left: 8px solid var(--text); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent;
+}
+@media (max-width: 640px) {
+  .flow { flex-direction: column; gap: 30px; }
+  .flow > li { flex: none; }
+  .flow > li + li::before { top: -31px; left: 50%; width: 1.25px; height: 23px; }
+  .flow > li + li::after {
+    top: -9px; left: 50%; margin: 0 0 0 -4.5px;
+    border-top: 8px solid var(--text); border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 0;
+  }
+}
+
+/* ---------- Сцена: чат, ответ модели, вывод тестов, логи ---------- */
+.scene { list-style: none; padding: 0; display: grid; gap: 18px; }
+.scene > li { padding-left: 16px; border-left: 2px solid var(--line); transition: opacity .3s; }
+.scene > li > * + * { margin-top: 8px; }
+.scene .who { font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Слои ---------- */
+.layers { display: grid; gap: 8px; }
+.layer {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; padding: 10px 14px;
+  border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
+  transition: opacity .35s;
+}
+.layer.key { border-width: 2px; }
+.layer > b { flex: none; min-width: 8.5em; font-weight: 600; }
+.layer > span { font-size: .88rem; color: var(--muted); }
+.layers.nest > .layer:nth-child(2) { margin-inline: 14px; }
+.layers.nest > .layer:nth-child(3) { margin-inline: 28px; }
+.layers.nest > .layer:nth-child(4) { margin-inline: 42px; }
+.layers.nest > .layer:nth-child(5) { margin-inline: 56px; }
+
+/* ---------- Лёгкая таблица ---------- */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: .74rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+th:first-child, td:first-child { padding-left: 0; }
+tr:last-child > td { border-bottom: 0; }
+td:first-child { font-weight: 500; }
+
+/* ---------- Пошаговая схема ---------- */
+/* Без JavaScript подписи шагов — нумерованный список под полной схемой. */
+.steps { list-style: decimal; padding-left: 1.6em; font-size: .95rem; }
+.steps > li + li { margin-top: 6px; }
+.steps pre { margin-top: 8px; }
+
+/* Скрипт собирает строку под схемой: одно место для текста и кнопка.
+   Видно только текущее: вывод или шаг. Высота идёт за текстом, пустого места нет;
+   схема и кнопка при этом стоят на месте, сдвигается только то, что ниже. */
+.stepper {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text ctrl";
+  gap: 10px 18px; align-items: start;
+}
+.stepper .slot { grid-area: text; display: grid; }
+.stepper .slot > * { grid-area: 1 / 1; margin: 0; }
+.stepper .steps { display: grid; list-style: none; padding: 0; font-size: 1rem; }
+.stepper .steps > li { grid-area: 1 / 1; margin: 0; }
+.stepper .steps > li:not(.is-now) { display: none; }
+.viz .stepper figcaption { font-size: 1rem; color: var(--text); }
+.viz:not(.is-start) .stepper figcaption { display: none; }
+.stepper .ctrl { grid-area: ctrl; display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.stepper button { border: 0; background: none; color: var(--muted); }
+.stepper .prev { padding: 2px 10px; font-size: 1.1rem; line-height: 1; }
+.stepper .prev:hover { color: var(--text); }
+/* Пока схему не прошли, кнопка тёмная, как «Начать» и «Проверить». Пройдена — тихая, с обводкой. */
+.stepper .next {
+  padding: 5px 14px; border: 1px solid var(--text); border-radius: 8px; background: var(--text); color: var(--bg);
+  font-size: .92rem; font-weight: 500; transition: background .15s, color .15s, border-color .15s, opacity .15s;
+}
+.stepper .next:hover { opacity: .88; }
+.stepper .next.is-quiet { border-color: var(--strong); background: none; color: var(--text); }
+.stepper .next.is-quiet:hover { opacity: 1; background: var(--surface-2); }
+.stepper .next .ar { display: inline-block; }
+.stepper .next.nudge .ar { animation: nudge .7s ease-in-out 2; }
+@keyframes nudge { 50% { transform: translateX(5px); } }
+@media (max-width: 520px) {
+  .stepper { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "ctrl"; }
+  .stepper .ctrl { justify-self: end; }
+}
+
+/* Полосы и сцена: элементы появляются по шагам. На последнем шаге видно всё (правило V5). */
+[data-step] { transition: opacity .35s, visibility .35s; }
+.js [data-stepper]:not(.is-final) .scene > li[data-step]:not(.is-on) { display: none; }
+.js [data-stepper] .scene > li.is-now { border-left-color: var(--accent); }
+.js [data-stepper] .flow > li.is-now, .js [data-stepper] .layer.is-now { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Кнопки ---------- */
+.btn, .done-box button, .quiz button.check, .quiz button.again {
+  display: inline-flex; align-items: center; justify-content: center; padding: 8px 18px; border-radius: 8px;
+  border: 1px solid var(--strong); background: var(--surface); font-size: .9rem; font-weight: 500; text-decoration: none; color: var(--text);
+  transition: background .15s, border-color .15s, opacity .15s;
+}
+.done-box button:hover, .quiz button.again:hover { background: var(--surface-2); }
+.btn, .quiz button.check { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn:hover { opacity: .88; }
+.quiz button.check:disabled { opacity: .4; }
+
+/* ---------- Заглушки ---------- */
+.todo, .viz-todo {
+  padding: 14px 16px; border-radius: var(--r-sm);
+  border: 1.5px dashed var(--muted); background: transparent; color: var(--muted); font-size: .92rem;
+}
+.todo-inline { color: var(--muted); border-bottom: 1.5px dashed var(--muted); }
+.viz-todo dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+.viz-todo dt { font-weight: 700; }
+.viz-todo dd { margin: 0; }
+.viz-todo figcaption { font-style: italic; }
+.stub-note { padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); font-size: .92rem; }
+
+/* ---------- Итог ---------- */
+.summary { padding-top: 28px; border-top: 1px solid var(--line); }
+.summary ol { list-style: none; padding: 0; counter-reset: sum; }
+.summary li { position: relative; padding-left: 30px; counter-increment: sum; }
+.summary li + li { margin-top: 10px; }
+.summary li::before {
+  content: counter(sum); position: absolute; left: 0; top: 0;
+  font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.summary li.todo { padding-left: 46px; }
+.summary li.todo::before { left: 16px; top: 14px; }
+
+/* ---------- Тест ---------- */
+.quiz { counter-reset: q; }
+.q { padding-top: 18px; border-top: 1px solid var(--line); }
+.q-text { font-weight: 600; }
+.q-text::before { counter-increment: q; content: counter(q) ". "; color: var(--muted); }
+.q-opts { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px; }
+.q-opts button {
+  width: 100%; text-align: left; padding: 10px 14px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: var(--surface); line-height: 1.4;
+  transition: border-color .15s, background .15s;
+}
+.q-opts button:hover:not(:disabled) { border-color: var(--muted); }
+.q-opts button[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
+.q-opts .is-right > button { border-color: var(--check); background: var(--check-soft); color: var(--text); }
+.q-opts .is-wrong > button { border-color: var(--bad); background: var(--bad-soft); color: var(--text); }
+.why { margin: 6px 2px 4px; font-size: .88rem; color: var(--muted); }
+.js .q-opts li:not(.is-shown) > .why { display: none; }
+.q .check { margin-top: 12px; }
+.quiz-result { padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.quiz-result span { flex: 1 1 14em; font-weight: 500; }
+
+/* ---------- «Пройдено» и навигация ---------- */
+.done-box { text-align: center; }
+.done-box button[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.pager a { display: block; color: var(--text); text-decoration: none; line-height: 1.35; }
+.pager a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pager small { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pager .next { grid-column: 2; text-align: right; }
+@media (max-width: 520px) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
+
+/* ---------- Оглавление на главной ---------- */
+.hero-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.btn { padding: 11px 26px; font-size: 1rem; }
+.stats { font-size: .9rem; color: var(--muted); }
+.mods { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+.mods > li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.mod-num { padding-top: 15px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-done > .mod-num { color: var(--text); }
+.mod-card { display: block; padding: 14px 0 18px; color: var(--text); text-decoration: none; }
+.mod-card b { display: block; font-size: 1.05rem; line-height: 1.3; transition: color .15s; }
+.mod-card:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.mod-about { display: block; margin-top: 2px; font-size: .9rem; color: var(--muted); }
+.mod-meta { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: .78rem; color: var(--muted); }
+.mod-meta i { flex: 1; max-width: 220px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.mod-meta i b { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--text); transition: width .4s; }
+
+/* ---------- Список уроков на странице модуля ---------- */
+.lesson-list { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+.lesson-list a {
+  display: flex; gap: 12px; align-items: baseline; padding: 12px 0;
+  border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none;
+}
+.lesson-list a:hover .t { text-decoration: underline; text-underline-offset: 3px; }
+.lesson-list .n { flex: none; min-width: 2.4em; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lesson-list .t { flex: 1; }
+.lesson-list .time { flex: none; }
+.lesson-list .is-done .n { color: var(--text); }
+
+/* ---------- Витрина блоков ---------- */
+.kit-item { padding-top: 12px; border-top: 1px solid var(--line); }
+.kit-note { font-size: .92rem; color: var(--muted); }
+.kit-code > summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
+.kit-code pre { margin-top: 8px; padding: 14px; font-size: .78rem; line-height: 1.5; overflow: auto; white-space: pre; overflow-wrap: normal; }
+.kit-code code { background: none; padding: 0; font-size: inherit; }
+
+/* В файле один модуль: витрины блоков нет. */
+.side-foot { display: none; }
+.bar-download {
+  height: 38px; display: inline-flex; align-items: center; padding: 0 12px; flex: none;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  color: var(--text); font-size: .85rem; text-decoration: none; white-space: nowrap;
+}
+.bar-download:hover { background: var(--surface-2); }
+.bar-download .short { display: none; }
+/* На телефоне шапке не хватает места: вместо прогресса — кнопка «Скачать». */
+@media (max-width: 520px) {
+  .bar:has(.bar-download) .bar-progress { display: none; }
+  .bar-download { padding: 0 10px; }
+  .bar-download .long { display: none; }
+  .bar-download .short { display: inline; }
+}
+</style>
+<script>/* Ставит тему до отрисовки страницы, чтобы экран не мигал. */
+(function () {
+  var root = document.documentElement;
+  root.classList.add("js");
+  var theme = null;
+  try { theme = localStorage.getItem("aipdlc.theme"); } catch (e) {}
+  if (theme !== "light" && theme !== "dark") {
+    theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  root.dataset.theme = theme;
+})();
+</script>
+</head>
+<body>
+<script>window.COURSE = {"title":"AI-driven PDLC и E-shape инженер","short":"AI-driven PDLC","modules":[{"id":"m1","title":"Как изменение доходит до выпуска","about":"Как менялась разработка и на каких шагах работы помогает модель.","lessons":[{"id":"1-1","title":"Как менялась разработка: от Waterfall до модели","min":10,"status":"ready"},{"id":"1-2","title":"Цикл работы над изменением: где помогает модель","min":10,"status":"ready"}]}]};</script>
+<script>
+(function () {
+  var PAGES = {"m1":{"key":"m1","title":"Модуль 1. Как изменение доходит до выпуска — AI-driven PDLC","page":"module","id":"m1","status":"ready","html":"\n\n\u003cmain class=\"module\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 1\u003c/p>\n    \u003ch1>Как изменение доходит до выпуска\u003c/h1>\n    \u003cp class=\"lead\">Как менялась разработка и на каких шагах работы помогает модель.\u003c/p>\n  \u003c/header>\n\n  \u003csection>\n    \u003cp>Команда добавляет в сервис записи поле «Длительность». На этом примере ты проследишь, как изменение доходит до клиентов и что в этой работе делает модель.\u003c/p>\n    \u003cp>После модуля ты умеешь по ситуации сказать, на каком шаге цикла сейчас работа, что готовит модель и кто решает.\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz\">\n    \u003col class=\"flow\">\n      \u003cli>\u003cb>Четыре подхода\u003c/b>\u003csmall>урок 1.1 · от Waterfall до модели\u003c/small>\u003c/li>\n      \u003cli>\u003cb>Цикл работы\u003c/b>\u003csmall>урок 1.2 · круг работы и кто что решает\u003c/small>\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Сначала видно, как менялась разработка, потом — из чего она состоит сейчас.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection>\n    \u003ch2>Уроки\u003c/h2>\n    \u003col class=\"lesson-list\" data-lessons=\"m1\">\u003c/ol>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"1-1":{"key":"1-1","title":"1.1. Как менялась разработка: от Waterfall до модели — AI-driven PDLC","page":"lesson","id":"1-1","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 1 · Урок 1.1\u003c/p>\n    \u003ch1>Как менялась разработка: от Waterfall до модели\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> по ситуации назвать слабое место подхода к разработке и подход, который его исправляет.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Ты в команде сервиса записи и пишешь в чат: «Добавь в форму поле длительности и тесты». Через десять минут приходят код и зелёные тесты, а писала их модель — программа, которая по запросу пишет код. Коллега спрашивает: раз модель пишет сама, зачем нам итерации, конвейер и проверка?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003ctable class=\"cmp\">\n        \u003cthead>\u003ctr>\u003cth>Подход\u003c/th>\u003cth>Кто пишет код\u003c/th>\u003cth>Кто проверяет\u003c/th>\u003cth>Что меняет подход\u003c/th>\u003c/tr>\u003c/thead>\n        \u003ctbody>\n          \u003ctr data-step=\"1\">\u003ctd>Waterfall\u003c/td>\u003ctd data-label=\"Кто пишет код\">команда\u003c/td>\u003ctd data-label=\"Кто проверяет\">команда, в самом конце\u003c/td>\u003ctd data-label=\"Что меняет подход\">требования согласуют заранее, до кода\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"2\">\u003ctd>Agile\u003c/td>\u003ctd data-label=\"Кто пишет код\">команда\u003c/td>\u003ctd data-label=\"Кто проверяет\">заказчик, после каждой итерации\u003c/td>\u003ctd data-label=\"Что меняет подход\">заказчик раньше видит результат\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"3\">\u003ctd>DevOps\u003c/td>\u003ctd data-label=\"Кто пишет код\">команда\u003c/td>\u003ctd data-label=\"Кто проверяет\">конвейер запускает тесты после каждого изменения\u003c/td>\u003ctd data-label=\"Что меняет подход\">готовый код быстрее доходит до пользователей\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"4\">\u003ctd>С моделью\u003c/td>\u003ctd data-label=\"Кто пишет код\">модель\u003c/td>\u003ctd data-label=\"Кто проверяет\">конвейер, потом человек — перед выпуском\u003c/td>\u003ctd data-label=\"Что меняет подход\">модель готовит черновики, решает человек\u003c/td>\u003c/tr>\n        \u003c/tbody>\n      \u003c/table>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli>Waterfall: этапы идут по очереди, поэтому ошибку в требованиях находят только в конце.\u003c/li>\n      \u003cli>Agile: работу режут на короткие итерации, поэтому обратная связь приходит раньше.\u003c/li>\n      \u003cli>DevOps: сборку, тесты и деплой делает конвейер, а не люди вручную.\u003c/li>\n      \u003cli>С моделью: код и тесты готовы за минуты, но выполнен ли запрос, проверяет человек.\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Модель ускоряет подготовку кода, а итерации, конвейер и проверка человеком остаются.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>Waterfall: ошибку в требованиях находят поздно\u003c/h2>\n    \u003cp>Посмотрим, как поле длительности делали бы в Waterfall. Этапы идут по очереди, и первым команда пишет техническое задание (ТЗ) — все требования к изменению.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 145\" role=\"img\">\n          \u003ctitle>Процесс Waterfall, все задачи делает команда: заказ, ТЗ, код, тесты, ромб «Требования верны?». Да — выпуск. Нет — длинная стрелка назад к ТЗ.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-wf\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cpath class=\"flow\" data-id=\"f0\" d=\"M66 50H100\" marker-end=\"url(#tip-wf)\"/>\n          \u003cpath class=\"flow\" data-id=\"f1\" d=\"M216 50H252\" marker-end=\"url(#tip-wf)\"/>\n          \u003cpath class=\"flow\" data-id=\"f2\" d=\"M368 50H404\" marker-end=\"url(#tip-wf)\"/>\n          \u003cpath class=\"flow\" data-id=\"f3\" d=\"M520 50H546\" marker-end=\"url(#tip-wf)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy\" d=\"M590 50H626\" marker-end=\"url(#tip-wf)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn\" d=\"M568 72V130H158V73\" marker-end=\"url(#tip-wf)\"/>\n          \u003ctext class=\"note\" x=\"601\" y=\"42\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"576\" y=\"104\">нет\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"14\">Команда\u003c/text>\n\n          \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"54\" cy=\"50\" r=\"12\"/>\u003ctext class=\"note\" x=\"54\" y=\"82\" text-anchor=\"middle\">заказ\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"tz\">\u003crect class=\"shape\" x=\"100\" y=\"27\" width=\"116\" height=\"46\" rx=\"8\"/>\u003ctext x=\"158\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет ТЗ\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"code\">\u003crect class=\"shape\" x=\"252\" y=\"27\" width=\"116\" height=\"46\" rx=\"8\"/>\u003ctext x=\"310\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет код\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"test\">\u003crect class=\"shape\" x=\"404\" y=\"27\" width=\"116\" height=\"46\" rx=\"8\"/>\u003ctext x=\"462\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Тестирует\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g\">\u003cpath class=\"shape\" d=\"M568 28L590 50L568 72L546 50Z\"/>\u003ctext class=\"note\" x=\"568\" y=\"16\" text-anchor=\"middle\">Требования верны?\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"638\" cy=\"50\" r=\"12\"/>\u003cg class=\"icon\" transform=\"translate(638 50) scale(1.15)\">\u003ccircle cx=\"-2\" cy=\"-2.2\" r=\"2.2\"/>\u003cpath d=\"M-6.2 5.2a4.2 4.2 0 0 1 8.4 0\"/>\u003ccircle cx=\"3.4\" cy=\"-3.2\" r=\"1.8\"/>\u003cpath d=\"M3.3 0.3a3.6 3.6 0 0 1 3.4 3.7\"/>\u003c/g>\u003ctext class=\"note\" x=\"638\" y=\"82\" text-anchor=\"middle\">выпуск\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli data-at=\"tz\" data-go=\"f0\">Команда записывает требования в ТЗ.\n          \u003cpre>ТЗ, пункт 4.2\nДлительность записи — 60 минут для всех услуг.\u003c/pre>\u003c/li>\n        \u003cli data-at=\"code\" data-go=\"f1\">По ТЗ пишут код: у всех услуг 60 минут.\u003c/li>\n        \u003cli data-at=\"test\" data-go=\"f2\">На тестах выясняется: длительность зависит от услуги.\n          \u003cpre>В ТЗ:   60 минут для всех услуг\nНужно:  \u003cmark>длительность зависит от выбранной услуги\u003c/mark>\u003c/pre>\u003c/li>\n        \u003cli data-at=\"tz\" data-go=\"f3 g fn\">Ответ «нет»: команда переписывает ТЗ — у каждой услуги своя длительность.\u003c/li>\n        \u003cli data-at=\"e\" data-go=\"f1 code f2 test f3 g fy\">Команда заново пишет код и тесты. Теперь ответ «да» — выпуск.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Ошибку в ТЗ нашли на тестах, и путь до выпуска проходят заново.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Как раньше узнать, что у услуг разная длительность?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Agile: обратная связь приходит раньше\u003c/h2>\n    \u003cp>В Agile команда не ждёт конца всей работы. Она показывает заказчику результат после каждого короткого цикла — итерации. Задачи лежат в бэклоге — общем списке работы, и в итерацию команда берёт несколько из них.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: команда и заказчик. Команда берёт задачи из бэклога и делает итерацию. Заказчик смотрит результат: есть пожелания? Да — команда пополняет бэклог, и пожелание уходит в следующую итерацию. Нет — показ завершён.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-agile\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Команда\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Заказчик\u003c/text>\n\n          \u003cpath class=\"flow\" d=\"M152 60H180\" marker-end=\"url(#tip-agile)\"/>\n          \u003cpath class=\"flow\" d=\"M250 83V132\" marker-end=\"url(#tip-agile)\"/>\n          \u003cpath class=\"flow\" d=\"M320 155H408\" marker-end=\"url(#tip-agile)\"/>\n          \u003cpath class=\"flow\" d=\"M430 133V83\" marker-end=\"url(#tip-agile)\"/>\n          \u003cpath class=\"flow\" d=\"M355 60H320\" marker-end=\"url(#tip-agile)\"/>\n          \u003cpath class=\"flow\" d=\"M452 155H548\" marker-end=\"url(#tip-agile)\"/>\n          \u003ctext class=\"note\" x=\"438\" y=\"126\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"470\" y=\"147\">нет\u003c/text>\n\n          \u003cg class=\"event\">\u003ccircle class=\"shape\" cx=\"140\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"140\" y=\"90\" text-anchor=\"middle\">бэклог\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"180\" y=\"37\" width=\"140\" height=\"46\" rx=\"8\"/>\u003ctext x=\"250\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Делает итерацию\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"180\" y=\"132\" width=\"140\" height=\"46\" rx=\"8\"/>\u003ctext x=\"250\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Смотрит результат\u003c/text>\u003c/g>\n          \u003cg class=\"gate\">\u003cpath class=\"shape\" d=\"M430 133L452 155L430 177L408 155Z\"/>\u003ctext class=\"note\" x=\"430\" y=\"200\" text-anchor=\"middle\">Есть пожелания?\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"355\" y=\"37\" width=\"150\" height=\"46\" rx=\"8\"/>\u003ctext x=\"430\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Пополняет бэклог\u003c/text>\u003c/g>\n          \u003cg class=\"event end\">\u003ccircle class=\"shape\" cx=\"560\" cy=\"155\" r=\"12\"/>\u003ctext class=\"note\" x=\"560\" y=\"185\" text-anchor=\"middle\">показ завершён\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003cfigcaption>Пожелание с показа команда кладёт в бэклог и берёт в следующую итерацию.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"example\" data-label=\"Бэклог после показа\">\n      \u003cpre>✓ Поле длительности в форме записи\n  Напоминание за час до визита\n\u003cb>+ Выбор длительности для каждой услуги\u003c/b>\u003c/pre>\n      \u003cp>Заказчик увидел форму и попросил выбор длительности. Это новая задача в бэклоге, переписывать ТЗ не нужно.\u003c/p>\n    \u003c/aside>\n    \u003cp>Когда выбор длительности увидят пользователи?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>DevOps: готовый код быстрее доходит до пользователей\u003c/h2>\n    \u003cp>Выбор длительности готов, но пользователи его ещё не видят: код выкладывают редко и вручную. О сбоях команда узнаёт с задержкой.\u003c/p>\n    \u003cp>DevOps связывает разработку и продакшен — среду, где с сервисом работают пользователи. Для этого есть общий конвейер — CI/CD, непрерывная интеграция и доставка. Конвейер сам собирает код, запускает тесты и делает деплой — выкладывает код в продакшен. После деплоя команда читает логи — записи о работе сервиса.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: команда и конвейер CI/CD. Команда берёт задачу и пишет код. Дальше конвейер сам собирает, тестирует и делает деплой — изменение выходит в продакшен.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-ci\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Команда\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Конвейер CI/CD\u003c/text>\n\n          \u003cpath class=\"flow\" d=\"M152 60H185\" marker-end=\"url(#tip-ci)\"/>\n          \u003cpath class=\"flow\" d=\"M240 83V132\" marker-end=\"url(#tip-ci)\"/>\n          \u003cpath class=\"flow\" d=\"M295 155H325\" marker-end=\"url(#tip-ci)\"/>\n          \u003cpath class=\"flow\" d=\"M435 155H465\" marker-end=\"url(#tip-ci)\"/>\n          \u003cpath class=\"flow\" d=\"M575 155H601\" marker-end=\"url(#tip-ci)\"/>\n          \n          \u003cg class=\"event\">\u003ccircle class=\"shape\" cx=\"140\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"140\" y=\"90\" text-anchor=\"middle\">задача\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"185\" y=\"37\" width=\"110\" height=\"46\" rx=\"8\"/>\u003ctext x=\"240\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет код\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"185\" y=\"132\" width=\"110\" height=\"46\" rx=\"8\"/>\u003ctext x=\"240\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Собирает\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"325\" y=\"132\" width=\"110\" height=\"46\" rx=\"8\"/>\u003ctext x=\"380\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Тестирует\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"465\" y=\"132\" width=\"110\" height=\"46\" rx=\"8\"/>\u003ctext x=\"520\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Делает деплой\u003c/text>\u003c/g>\n          \u003cg class=\"event end\">\u003ccircle class=\"shape\" cx=\"613\" cy=\"155\" r=\"12\"/>\u003cg class=\"icon\" transform=\"translate(613 155) scale(1.15)\">\u003ccircle cx=\"-2\" cy=\"-2.2\" r=\"2.2\"/>\u003cpath d=\"M-6.2 5.2a4.2 4.2 0 0 1 8.4 0\"/>\u003ccircle cx=\"3.4\" cy=\"-3.2\" r=\"1.8\"/>\u003cpath d=\"M3.3 0.3a3.6 3.6 0 0 1 3.4 3.7\"/>\u003c/g>\u003ctext class=\"note\" x=\"613\" y=\"185\" text-anchor=\"middle\">продакшен\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003cfigcaption>Команда пишет код, а до продакшена его без людей ведёт конвейер.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"example\">\n      \u003cp>Конвейер после каждого изменения:\u003c/p>\n      \u003cpre>сборка   ✓\nтесты    ✓  42 из 42\nдеплой   ✓  в продакшен\u003c/pre>\n      \u003cp>Логи после деплоя:\u003c/p>\n      \u003cpre>12:04  запись 1832 создана, длительность 60 мин\u003c/pre>\n    \u003c/aside>\n    \u003cp>Конвейер ускорил путь кода к пользователям. Но сам код и тесты команда всё ещё пишет вручную.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Модель пишет, человек проверяет и решает\u003c/h2>\n    \u003cp>А работы много даже у маленького поля длительности: требования, код, тесты, разбор логов после выпуска. На всё у людей не хватает внимания и времени, и часть работы берёт модель — как в начале урока.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: человек и модель. Человек пишет запрос, модель пишет код и тесты, человек проверяет, работает ли как в запросе. Нет — задача возвращается модели. Да — выпуск.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-draft\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Человек\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Модель\u003c/text>\n\n          \u003cpath class=\"flow\" data-id=\"f0\" d=\"M152 60H230V132\" marker-end=\"url(#tip-draft)\"/>\n          \u003cpath class=\"flow\" data-id=\"f1\" d=\"M300 155H410V83\" marker-end=\"url(#tip-draft)\"/>\n          \u003cpath class=\"flow\" data-id=\"f2\" d=\"M470 60H496\" marker-end=\"url(#tip-draft)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy\" d=\"M540 60H584\" marker-end=\"url(#tip-draft)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn\" d=\"M518 82V198H230V178\" marker-end=\"url(#tip-draft)\"/>\n          \u003ctext class=\"note\" x=\"555\" y=\"52\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"526\" y=\"142\">нет\u003c/text>\n\n          \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"140\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"140\" y=\"90\" text-anchor=\"middle\">запрос\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"tm\">\u003crect class=\"shape\" x=\"160\" y=\"132\" width=\"140\" height=\"46\" rx=\"8\"/>\u003ctext x=\"230\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет код и тесты\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"th\">\u003crect class=\"shape\" x=\"350\" y=\"37\" width=\"120\" height=\"46\" rx=\"8\"/>\u003ctext x=\"410\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Проверяет\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g\">\u003cpath class=\"shape\" d=\"M518 38L540 60L518 82L496 60Z\"/>\u003ctext class=\"note\" x=\"518\" y=\"28\" text-anchor=\"middle\">Как в запросе?\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"596\" cy=\"60\" r=\"12\"/>\u003cg class=\"icon\" transform=\"translate(596 60) scale(1.15)\">\u003ccircle cx=\"-2\" cy=\"-2.2\" r=\"2.2\"/>\u003cpath d=\"M-6.2 5.2a4.2 4.2 0 0 1 8.4 0\"/>\u003ccircle cx=\"3.4\" cy=\"-3.2\" r=\"1.8\"/>\u003cpath d=\"M3.3 0.3a3.6 3.6 0 0 1 3.4 3.7\"/>\u003c/g>\u003ctext class=\"note\" x=\"596\" y=\"90\" text-anchor=\"middle\">выпуск\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli data-at=\"s\">Ты пишешь модели запрос.\n          \u003cpre>Добавь в форму записи поле «Длительность» и тесты к нему.\nДлительность должна быть больше нуля.\u003c/pre>\u003c/li>\n        \u003cli data-at=\"tm\" data-go=\"f0\">Модель отвечает: готово.\n          \u003cpre>✓ поле видно в форме\n✓ длительность сохраняется\n✓ запись видна в расписании\n3 из 3 тестов пройдено\u003c/pre>\u003c/li>\n        \u003cli data-at=\"th\" data-go=\"f1\">Ты проверяешь условие из запроса: вводишь 0 минут и записываешься.\n          \u003cpre>Длительность: 0 мин\n\u003cmark>Запись создана\u003c/mark>\u003c/pre>\u003c/li>\n        \u003cli data-at=\"tm\" data-go=\"f2 g fn\">Ноль прошёл, хотя запрос его запрещал, — ответ «нет». Просишь модель запретить ноль и добавить тест.\u003c/li>\n        \u003cli data-at=\"e\" data-go=\"f1 th f2 g fy\">Снова вводишь 0 — форма отклоняет запись, как в запросе. Ответ «да», выпускаешь.\n          \u003cpre>Длительность: 0 мин\nУкажите длительность больше нуля\u003c/pre>\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Тесты модели прошли, а ошибку нашёл человек на проверке.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Черновик\u003c/b> — то, что подготовила модель и ещё не проверил человек. Даже если тесты зелёные.\u003c/aside>\n    \u003cp>Вот и ответ коллеге. Заказчик по-прежнему смотрит форму в конце итерации. Конвейер запускает тесты и выкладывает код. А ты проверяешь, выполнен ли запрос, — как с нулём минут.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Дописать строку или вести всю работу\u003c/h2>\n    \u003cp>А если для того же поля модель только подсказывает окончание строки? Ты начал строку, редактор предложил окончание:\u003c/p>\n    \u003caside class=\"example\">\n      \u003cpre>duration = slot.\nduration = slot.\u003cb>minutes\u003c/b>   ← предложил редактор\u003c/pre>\n    \u003c/aside>\n    \u003cp>Такую подсказку называют автодополнением. Она ускоряет одну строку кода, а остальная работа остаётся на людях.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Работа\u003c/th>\u003cth>Автодополнение\u003c/th>\u003cth>Работа на всём пути\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr>\u003ctd>Требования\u003c/td>\u003ctd data-label=\"Автодополнение\">пишут люди\u003c/td>\u003ctd data-label=\"Работа на всём пути\">черновик модели\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Код\u003c/td>\u003ctd data-label=\"Автодополнение\">модель дописывает строку\u003c/td>\u003ctd data-label=\"Работа на всём пути\">черновик модели\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Тесты\u003c/td>\u003ctd data-label=\"Автодополнение\">пишут люди\u003c/td>\u003ctd data-label=\"Работа на всём пути\">черновик модели\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Разбор логов\u003c/td>\u003ctd data-label=\"Автодополнение\">делают люди\u003c/td>\u003ctd data-label=\"Работа на всём пути\">черновик модели\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Что выпускать\u003c/td>\u003ctd data-label=\"Автодополнение\">решает человек\u003c/td>\u003ctd data-label=\"Работа на всём пути\">решает человек\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003cfigcaption>Неважно, зовут инструмент Copilot или Agent: смотри, какую часть работы делает модель.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>AI-driven PDLC\u003c/b> — жизненный цикл разработки продукта (Product Development Life Cycle), в котором модель готовит черновики, а решения принимает человек.\u003c/aside>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>В Waterfall команда переделала код после тестов, в Agile раньше узнала пожелание заказчика, а конвейер DevOps ускорил выпуск.\u003c/li>\n      \u003cli>Коллеге ты отвечаешь: модель ускоряет код и тесты, а показ заказчику, конвейер и твоя проверка остаются.\u003c/li>\n      \u003cli>При автодополнении модель дописывает строку, а на всём пути готовит черновики требований, кода, тестов и разбора логов.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">ТЗ согласовано, код написан, и на тестах находят ошибку в требовании. Какое ограничение Waterfall здесь видно?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Разрыв между разработкой и продакшеном.\u003c/button>\u003cp class=\"why\">Этот разрыв закрывает DevOps общим конвейером до продакшена.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Высокая цена изменений после согласования ТЗ.\u003c/button>\u003cp class=\"why\">Исправление задевает всё, что сделано после ТЗ.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Нехватка внимания и времени у людей.\u003c/button>\u003cp class=\"why\">Это ограничение снимает AI-driven PDLC: черновики готовит модель.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Команда работает итерациями, но готовый код неделями ждёт ручного деплоя. Что это исправит?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Более подробное ТЗ до начала работы.\u003c/button>\u003cp class=\"why\">Подробное ТЗ не ускорит деплой готового кода.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Более короткие итерации и частый показ.\u003c/button>\u003cp class=\"why\">Даже после короткой итерации код будет ждать ручного деплоя.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Общий конвейер CI/CD до продакшена.\u003c/button>\u003cp class=\"why\">Конвейер сам собирает код, запускает тесты и делает деплой.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Редактор подсказывает окончание строки, а требования и тесты команда пишет сама. Как здесь используют модель?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Для автодополнения строки кода.\u003c/button>\u003cp class=\"why\">Модель дописывает строку, которую начал человек.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Для черновиков на всём пути.\u003c/button>\u003cp class=\"why\">Черновики требований и тестов модель здесь не готовит.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Для проверки сборки перед деплоем.\u003c/button>\u003cp class=\"why\">Сборку проверяет конвейер, а модель здесь только подсказывает строку.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Модель подготовила код и тесты для поля длительности, тесты зелёные. Кто решает, выпускать ли изменение?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Модель, которая написала код.\u003c/button>\u003cp class=\"why\">Модель готовит черновик, но за выпуск не отвечает.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Конвейер, который запускает тесты.\u003c/button>\u003cp class=\"why\">Конвейер выполняет тесты, а пропущенный случай находит человек, когда проверяет поведение.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Человек, который проверил поведение.\u003c/button>\u003cp class=\"why\">Что принять и выпустить, решает человек.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"1-2":{"key":"1-2","title":"1.2. Цикл работы над изменением: где помогает модель — AI-driven PDLC","page":"lesson","id":"1-2","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 1 · Урок 1.2\u003c/p>\n    \u003ch1>Цикл работы над изменением: где помогает модель\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> по ситуации определить, на каком шаге работа, что готовит модель и кто принимает результат.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>В логах сервиса записи раз за разом повторяется одна ошибка: два клиента заняли один слот. Модель разобрала логи и уже предлагает правку. Брать правку сразу или сначала договориться, что считать исправлением?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003csvg viewBox=\"40 0 606 196\" role=\"img\">\n        \u003ctitle>Семь частей работы по кругу: исследование, проектирование, реализация, проверка, выпуск, эксплуатация, улучшение. От улучшения стрелка ведёт снова к исследованию.\u003c/title>\n        \u003cdefs>\u003cmarker id=\"tip-cycle\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n        \u003cpath class=\"flow\" data-id=\"f1\" d=\"M174 50H204\" marker-end=\"url(#tip-cycle)\"/>\n        \u003cpath class=\"flow\" data-id=\"f2\" d=\"M328 50H358\" marker-end=\"url(#tip-cycle)\"/>\n        \u003cpath class=\"flow\" data-id=\"f3\" d=\"M482 50H512\" marker-end=\"url(#tip-cycle)\"/>\n        \u003cpath class=\"flow\" data-id=\"f4\" d=\"M574 73V137\" marker-end=\"url(#tip-cycle)\"/>\n        \u003cpath class=\"flow\" data-id=\"f5\" d=\"M512 160H482\" marker-end=\"url(#tip-cycle)\"/>\n        \u003cpath class=\"flow\" data-id=\"f6\" d=\"M358 160H328\" marker-end=\"url(#tip-cycle)\"/>\n        \u003cpath class=\"flow\" data-id=\"f7\" d=\"M204 160H112V73\" marker-end=\"url(#tip-cycle)\"/>\n\n        \u003cg class=\"task\" data-id=\"p1\">\u003crect class=\"shape\" x=\"50\" y=\"27\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"112\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Исследование\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"p2\">\u003crect class=\"shape\" x=\"204\" y=\"27\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"266\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Проектирование\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"p3\">\u003crect class=\"shape\" x=\"358\" y=\"27\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"420\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Реализация\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"p4\">\u003crect class=\"shape\" x=\"512\" y=\"27\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"574\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Проверка\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"p5\">\u003crect class=\"shape\" x=\"512\" y=\"137\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"574\" y=\"160\" text-anchor=\"middle\" dominant-baseline=\"central\">Выпуск\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"p6\">\u003crect class=\"shape\" x=\"358\" y=\"137\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"420\" y=\"160\" text-anchor=\"middle\" dominant-baseline=\"central\">Эксплуатация\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"p7\">\u003crect class=\"shape\" x=\"204\" y=\"137\" width=\"124\" height=\"46\" rx=\"8\"/>\u003ctext x=\"266\" y=\"160\" text-anchor=\"middle\" dominant-baseline=\"central\">Улучшение\u003c/text>\u003c/g>\n      \u003c/svg>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli data-at=\"p1\">Исследование: аналитик решает, что считать исправлением двойной записи.\u003c/li>\n      \u003cli data-at=\"p2\" data-go=\"f1\">Проектирование: команда выбирает, как хранить записи, чтобы слот не достался двоим.\u003c/li>\n      \u003cli data-at=\"p3\" data-go=\"f2\">Реализация: модель готовит код, разработчик решает, что принять.\u003c/li>\n      \u003cli data-at=\"p4\" data-go=\"f3\">Проверка: модель готовит тесты, тестировщик принимает результат.\u003c/li>\n      \u003cli data-at=\"p5\" data-go=\"f4\">Выпуск: конвейер доводит изменение до пользователей.\u003c/li>\n      \u003cli data-at=\"p6\" data-go=\"f5\">Эксплуатация: команда читает логи и ищет сбои.\u003c/li>\n      \u003cli data-at=\"p7\" data-go=\"f6\">Улучшение: команда выбирает, какую находку взять в работу. С ней круг снова начинается с исследования.\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Круг замыкается: находку из логов команда превращает в новую цель.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>У каждой части круга свой вопрос\u003c/h2>\n    \u003cp>Где сейчас работа, видно по вопросу, который решает команда. Например, вопрос «какую правку принять в репозиторий» относится к реализации, и отвечает на него разработчик.\u003c/p>\n    \u003caside class=\"term\">\u003cb>Фаза\u003c/b> — часть цикла, например проектирование или проверка.\u003c/aside>\n    \u003cp>Пока у команды только предложение модели: цель не названа, правку никто не проверял.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Фаза\u003c/th>\u003cth>Какой вопрос решают\u003c/th>\u003cth>Что даёт модель\u003c/th>\u003cth>Кто решает\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr>\u003ctd>Исследование\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Какой результат нужен и как его проверить\u003c/td>\u003ctd data-label=\"Что даёт модель\">Варианты постановки задачи, черновики требований\u003c/td>\u003ctd data-label=\"Кто решает\">Аналитик\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Проектирование\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Как устроить решение\u003c/td>\u003ctd data-label=\"Что даёт модель\">Варианты устройства, схемы, правила обмена данными\u003c/td>\u003ctd data-label=\"Кто решает\">Человек\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Реализация\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Какой код принять в репозиторий\u003c/td>\u003ctd data-label=\"Что даёт модель\">Черновик кода\u003c/td>\u003ctd data-label=\"Кто решает\">Разработчик\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Проверка\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Работает ли так, как нужно\u003c/td>\u003ctd data-label=\"Что даёт модель\">Сценарии и тесты\u003c/td>\u003ctd data-label=\"Кто решает\">Тестировщик\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Выпуск\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Как довести изменение до пользователей\u003c/td>\u003ctd data-label=\"Что даёт модель\">Помогает подготовить деплой\u003c/td>\u003ctd data-label=\"Кто решает\">Человек\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Эксплуатация\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Есть ли сбои в работе сервиса\u003c/td>\u003ctd data-label=\"Что даёт модель\">Разбор логов, черновик исправления\u003c/td>\u003ctd data-label=\"Кто решает\">Человек\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Улучшение\u003c/td>\u003ctd data-label=\"Какой вопрос решают\">Какую находку взять в работу\u003c/td>\u003ctd data-label=\"Что даёт модель\">Варианты новой цели\u003c/td>\u003ctd data-label=\"Кто решает\">Человек\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003cfigcaption>На каждой фазе модель готовит черновик, а решает человек.\u003c/figcaption>\n    \u003c/figure>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Эксплуатация находит сбой, улучшение ставит цель\u003c/h2>\n    \u003cp>Вернёмся к ситуации. На эксплуатации команда замечает в логах две записи на один слот:\u003c/p>\n    \u003caside class=\"example\">\n      \u003cpre>10:02:15  слот 14:00 занят, клиент 311\n10:02:15  \u003cmark>слот 14:00 занят, клиент 548\u003c/mark>\u003c/pre>\n    \u003c/aside>\n    \u003cp>Пока это только запись в логах: план работы от неё не меняется.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: человек и модель. Сбой в логах. Человек читает логи и решает, брать ли находку в работу. Нет — читает логи дальше. Да — модель предлагает варианты цели, человек выбирает цель.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-find\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Человек\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Модель\u003c/text>\n\n          \u003cpath class=\"flow\" d=\"M137 60H170\" marker-end=\"url(#tip-find)\"/>\n          \u003cpath class=\"flow\" d=\"M280 60H315\" marker-end=\"url(#tip-find)\"/>\n          \u003cpath class=\"flow\" d=\"M337 82V104H225V83\" marker-end=\"url(#tip-find)\"/>\n          \u003cpath class=\"flow\" d=\"M359 60H405V132\" marker-end=\"url(#tip-find)\"/>\n          \u003cpath class=\"flow\" d=\"M480 155H530V83\" marker-end=\"url(#tip-find)\"/>\n          \u003cpath class=\"flow\" d=\"M590 60H614\" marker-end=\"url(#tip-find)\"/>\n          \u003ctext class=\"note\" x=\"368\" y=\"52\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"281\" y=\"98\" text-anchor=\"middle\">нет\u003c/text>\n          \n          \u003cg class=\"event\">\u003ccircle class=\"shape\" cx=\"125\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"125\" y=\"90\" text-anchor=\"middle\">сбой в логах\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"170\" y=\"37\" width=\"110\" height=\"46\" rx=\"8\"/>\u003ctext x=\"225\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Читает логи\u003c/text>\u003c/g>\n          \u003cg class=\"gate\">\u003cpath class=\"shape\" d=\"M337 38L359 60L337 82L315 60Z\"/>\u003ctext class=\"note\" x=\"337\" y=\"28\" text-anchor=\"middle\">Брать в работу?\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"330\" y=\"132\" width=\"150\" height=\"46\" rx=\"8\"/>\u003ctext x=\"405\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Предлагает варианты\u003c/text>\u003c/g>\n          \u003cg class=\"task\">\u003crect class=\"shape\" x=\"470\" y=\"37\" width=\"120\" height=\"46\" rx=\"8\"/>\u003ctext x=\"530\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Выбирает цель\u003c/text>\u003c/g>\n          \u003cg class=\"event end\">\u003ccircle class=\"shape\" cx=\"626\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"626\" y=\"90\" text-anchor=\"middle\">цель\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003cfigcaption>На улучшении человек решает, какая находка станет новой целью.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Команда решила исправить двойную запись. Как понять, что исправление сработало?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Кто задаёт признак успеха\u003c/h2>\n    \u003cp>На исследовании модель предлагает, как описать нужный результат, а аналитик уточняет, что увидит второй клиент.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Неясная цель\">\u003cp>Разобраться с двойным занятием слота.\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Ясная цель\">\u003cp>Слот занимает только один клиент. Второй видит в форме, что слот занят.\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>По ясной цели видно, как проверить исправление.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Критерий успеха\u003c/b> — признак, по которому видно, что изменение сработало.\u003c/aside>\n    \u003cp>Без критерия модель сама выбирает признак успеха, и правку рискуют написать под другую задачу. Поэтому правку из ситуации сразу не берут: сначала договариваются, что считать исправлением.\u003c/p>\n    \u003cp>Следом идёт проектирование: модель предлагает способы устроить сервис, человек выбирает. На этих двух фазах код в репозитории не меняется.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Правка по логам — тоже черновик\u003c/h2>\n    \u003cp>Цель и устройство выбраны. Теперь модель дорабатывает свою правку, а человек проверяет её по критерию.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: человек и модель. Цель выбрана, модель пишет правку, тестировщик проверяет по критерию. Критерий не выполнен — правка возвращается модели. Выполнен — выпуск.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-logs\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Человек\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Модель\u003c/text>\n\n          \u003cpath class=\"flow\" data-id=\"f0\" d=\"M152 60H230V132\" marker-end=\"url(#tip-logs)\"/>\n          \u003cpath class=\"flow\" data-id=\"f1\" d=\"M300 155H410V83\" marker-end=\"url(#tip-logs)\"/>\n          \u003cpath class=\"flow\" data-id=\"f2\" d=\"M470 60H496\" marker-end=\"url(#tip-logs)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy\" d=\"M540 60H584\" marker-end=\"url(#tip-logs)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn\" d=\"M518 82V198H230V178\" marker-end=\"url(#tip-logs)\"/>\n          \u003ctext class=\"note\" x=\"555\" y=\"52\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"526\" y=\"142\">нет\u003c/text>\n\n          \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"140\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"140\" y=\"90\" text-anchor=\"middle\">цель\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"tm\">\u003crect class=\"shape\" x=\"160\" y=\"132\" width=\"140\" height=\"46\" rx=\"8\"/>\u003ctext x=\"230\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет правку\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"th\">\u003crect class=\"shape\" x=\"350\" y=\"37\" width=\"120\" height=\"46\" rx=\"8\"/>\u003ctext x=\"410\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Тестировщик\u003c/text>\u003ctext x=\"410\" y=\"70\" text-anchor=\"middle\" dominant-baseline=\"central\">проверяет\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g\">\u003cpath class=\"shape\" d=\"M518 38L540 60L518 82L496 60Z\"/>\u003ctext class=\"note\" x=\"518\" y=\"28\" text-anchor=\"middle\">Критерий выполнен?\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"596\" cy=\"60\" r=\"12\"/>\u003cg class=\"icon\" transform=\"translate(596 60) scale(1.15)\">\u003ccircle cx=\"-2\" cy=\"-2.2\" r=\"2.2\"/>\u003cpath d=\"M-6.2 5.2a4.2 4.2 0 0 1 8.4 0\"/>\u003ccircle cx=\"3.4\" cy=\"-3.2\" r=\"1.8\"/>\u003cpath d=\"M3.3 0.3a3.6 3.6 0 0 1 3.4 3.7\"/>\u003c/g>\u003ctext class=\"note\" x=\"596\" y=\"90\" text-anchor=\"middle\">выпуск\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli data-at=\"s\">Ты возвращаешь модели её правку и добавляешь критерий.\n          \u003cpre>Исправь двойное занятие слота.\nКритерий: на слот одна запись, второй клиент видит «Слот уже занят».\u003c/pre>\u003c/li>\n        \u003cli data-at=\"tm\" data-go=\"f0\">Модель уточняет правку и добавляет к ней тест.\n          \u003cpre>Две записи на 14:00 в одну секунду.\nВозможно, оба запроса увидели слот свободным.\nПравка: вторая запись на занятый слот отклоняется.\nТест: два запроса на один слот одновременно.\u003c/pre>\u003c/li>\n        \u003cli data-at=\"th\" data-go=\"f1\">Тестировщик сверяет правку с критерием.\n          \u003cpre>два запроса на 14:00 одновременно\nклиент 311  слот 14:00 занят\nклиент 548  «Слот уже занят»\nзаписей на 14:00 — 1\u003c/pre>\u003c/li>\n        \u003cli data-at=\"e\" data-go=\"f2 g fy\">Критерий выполнен — ответ «да». Тестировщик принимает результат проверки, правка идёт в выпуск.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Правка из логов проходит ту же проверку, что и любой код модели.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Модель может сама показать расхождения с критерием, но результат принимает тестировщик. После выпуска команда смотрит в логи: ушёл ли сбой.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Фазу ты узнаёшь по вопросу команды: выбирают, как хранить записи, — значит, это проектирование.\u003c/li>\n      \u003cli>Правку модели из логов ты не берёшь сразу: сначала цель с критерием успеха, потом правка и проверка.\u003c/li>\n      \u003cli>Брать ли находку из логов в работу, решает человек, а модель предлагает варианты цели.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Команда сравнивает два способа хранить слоты, код в репозитории пока не меняется. На какой фазе команда?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Исследование: команда решает, какой результат нужен.\u003c/button>\u003cp class=\"why\">Результат уже выбран, теперь команда решает, как устроить решение.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Реализация: команда готовит код для слотов.\u003c/button>\u003cp class=\"why\">На реализации код меняется, а здесь его ещё не трогали.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Проектирование: команда выбирает, как устроить решение.\u003c/button>\u003cp class=\"why\">Варианты устройства сравнивают на проектировании, код пока не меняется.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Модель подготовила тесты для отмены записи и показала два расхождения с критериями успеха. Кто решает, принять ли результат?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Тестировщик.\u003c/button>\u003cp class=\"why\">На проверке тестировщик оценивает расхождения и принимает результат.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Модель.\u003c/button>\u003cp class=\"why\">Модель готовит материал для проверки, но приёмку не подменяет.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Разработчик.\u003c/button>\u003cp class=\"why\">Разработчик принимает код на реализации, а результат принимают на проверке.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Ты читаешь логи и находишь повторяющееся двойное занятие слота. Что нужно, чтобы находка изменила план работы?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Продолжить наблюдение за сбоем.\u003c/button>\u003cp class=\"why\">Наблюдение — это эксплуатация, план работы от него не меняется.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Сделать исправление сбоя целью.\u003c/button>\u003cp class=\"why\">План меняется, когда команда выбирает находку для следующего круга.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Подготовить черновик исправления.\u003c/button>\u003cp class=\"why\">Черновик исправления ещё не цель, план работы он не меняет.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Команда берётся за двойное занятие слота. Что попросить у модели на фазе исследования?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Варианты цели и критериев успеха.\u003c/button>\u003cp class=\"why\">На исследовании модель готовит варианты постановки задачи, а выбирает аналитик.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Варианты хранения слотов и схему сервиса.\u003c/button>\u003cp class=\"why\">Устройство выбирают позже, на проектировании.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Черновик исправления и тесты к нему.\u003c/button>\u003cp class=\"why\">Код и тесты готовят после того, как выбраны цель и устройство.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"}};
+  var CODE = "/* Логика каркаса: оглавление, навигация, прогресс, пошаговые схемы, тест. */\n(function () {\n  \"use strict\";\n\n  const C = window.COURSE;\n  if (!C) return;\n\n  const ROOT = \"#\";\n  const body = document.body;\n  const page = body.dataset.page || \"\";\n  const pageId = body.dataset.id || \"\";\n  const isStub = body.dataset.status === \"stub\";\n  const DONE_KEY = \"aipdlc.done\";\n  const THEME_KEY = \"aipdlc.theme\";\n  const WALK_KEY = \"aipdlc.walked\"; /* схемы, которые читатель прошёл по шагам */\n  const calm = !!window.matchMedia && window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n\n  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));\n  const esc = (s) => String(s).replace(/[&\u003c>\"]/g, (c) => ({ \"&\": \"&amp;\", \"\u003c\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\" }[c]));\n  const num = (id) => id.replace(\"-\", \".\");\n  const plural = (n, forms) => {\n    const a = n % 10, b = n % 100;\n    return forms[a === 1 && b !== 11 ? 0 : a >= 2 && a \u003c= 4 && (b \u003c 12 || b > 14) ? 1 : 2];\n  };\n\n  /* ---------- Порядок страниц ---------- */\n  const order = [{ kind: \"home\", id: \"\", href: \"index.html\", title: \"Оглавление\" }];\n  const lessons = [];\n  C.modules.forEach((m, i) => {\n    order.push({ kind: \"module\", id: m.id, href: m.id + \"/index.html\", title: \"Модуль \" + (i + 1) + \". \" + m.title });\n    m.lessons.forEach((l) => {\n      lessons.push(l);\n      order.push({ kind: \"lesson\", id: l.id, href: m.id + \"/\" + l.id + \".html\", title: num(l.id) + \". \" + l.title });\n    });\n  });\n  const here = order.findIndex((p) => p.kind === page && p.id === pageId);\n\n  /* ---------- Прогресс ---------- */\n  let done = new Set();\n  try { done = new Set(JSON.parse(localStorage.getItem(DONE_KEY) || \"[]\")); } catch (e) {}\n  const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch (e) {} };\n  const doneIn = (m) => m.lessons.filter((l) => done.has(l.id)).length;\n  let walked = new Set();\n  try { walked = new Set(JSON.parse(localStorage.getItem(WALK_KEY) || \"[]\")); } catch (e) {}\n  const saveWalked = () => { try { localStorage.setItem(WALK_KEY, JSON.stringify([...walked])); } catch (e) {} };\n\n  function update() {\n    const total = lessons.length;\n    const n = lessons.filter((l) => done.has(l.id)).length;\n    $$(\"[data-progress-text]\").forEach((e) => { e.textContent = \"Пройдено \" + n + \" из \" + total; });\n    $$(\"[data-progress-bar]\").forEach((e) => { e.style.width = (total ? (n / total) * 100 : 0) + \"%\"; });\n    $$(\"[data-lesson]\").forEach((e) => e.classList.toggle(\"is-done\", done.has(e.dataset.lesson)));\n    C.modules.forEach((m) => {\n      const d = doneIn(m), t = m.lessons.length;\n      $$('[data-mod-cnt=\"' + m.id + '\"]').forEach((e) => { e.textContent = d + \"/\" + t; });\n      $$('[data-mod-bar=\"' + m.id + '\"]').forEach((e) => { e.style.width = (d / t) * 100 + \"%\"; });\n      $$('[data-mod=\"' + m.id + '\"]').forEach((e) => e.classList.toggle(\"is-done\", d === t));\n    });\n    $$(\"[data-done-btn]\").forEach((b) => {\n      const on = done.has(pageId);\n      b.setAttribute(\"aria-pressed\", String(on));\n      b.textContent = on ? \"Урок пройден. Снять отметку\" : \"Отметить урок пройденным\";\n    });\n    const start = document.getElementById(\"start\");\n    if (start) {\n      const next = order.find((p) => p.kind === \"lesson\" && !done.has(p.id));\n      if (n === 0) { start.textContent = \"Начать\"; start.href = order[1].href; }\n      else if (next) { start.textContent = \"Продолжить\"; start.href = next.href; }\n      else { start.textContent = \"Пройти заново\"; start.href = order[1].href; }\n    }\n  }\n\n  /* ---------- Панель и оглавление слева ---------- */\n  function renderShell() {\n    const firstOpen = C.modules.find((m) => doneIn(m) \u003c m.lessons.length) || C.modules[0];\n    const side = C.modules.map((m, i) => {\n      const mine = m.id === pageId || m.lessons.some((l) => page === \"lesson\" && l.id === pageId);\n      const open = here > 0 ? mine : m === firstOpen;\n      const items = m.lessons.map((l) => {\n        const cls = (l.status === \"stub\" ? \"is-stub\" : \"\") + (page === \"lesson\" && l.id === pageId ? \" is-current\" : \"\");\n        return '\u003cli>\u003ca data-lesson=\"' + l.id + '\" class=\"' + cls + '\" href=\"' + ROOT + m.id + \"/\" + l.id + '.html\">' +\n          '\u003cspan class=\"dot\">\u003c/span>\u003cspan>' + num(l.id) + \" \" + esc(l.title) + \"\u003c/span>\u003c/a>\u003c/li>\";\n      }).join(\"\");\n      return '\u003cdetails class=\"side-mod\"' + (open ? \" open\" : \"\") + \">\" +\n        '\u003csummary>\u003cspan class=\"num\">' + (i + 1) + \"\u003c/span>\u003cspan>\" + esc(m.title) + \"\u003c/span>\" +\n        '\u003cspan class=\"cnt\" data-mod-cnt=\"' + m.id + '\">\u003c/span>\u003c/summary>\u003cul>' +\n        '\u003cli>\u003ca class=\"side-intro' + (page === \"module\" && m.id === pageId ? \" is-current\" : \"\") + '\" href=\"' + ROOT + m.id + '/index.html\">' +\n        '\u003cspan class=\"dot\">\u003c/span>\u003cspan>О модуле\u003c/span>\u003c/a>\u003c/li>' + items + \"\u003c/ul>\u003c/details>\";\n    }).join(\"\");\n\n    body.insertAdjacentHTML(\"afterbegin\",\n      '\u003cheader class=\"bar\">' +\n      '\u003cbutton class=\"icon-btn bar-menu\" type=\"button\" aria-label=\"Оглавление\" aria-expanded=\"false\">\u003c/button>' +\n      '\u003ca class=\"bar-title\" href=\"' + ROOT + 'index.html\">' + esc(C.short) + \"\u003c/a>\" +\n      '\u003cspan class=\"bar-spacer\">\u003c/span>' +\n      '\u003cspan class=\"bar-progress\">\u003cspan data-progress-text>\u003c/span>\u003ci>\u003cb data-progress-bar>\u003c/b>\u003c/i>\u003c/span>' +\n      '\u003cbutton class=\"icon-btn bar-theme\" type=\"button\" aria-label=\"Светлая или тёмная тема\">\u003c/button>' +\n      \"\u003c/header>\" +\n      '\u003cnav class=\"side\" aria-label=\"Оглавление\">' + side +\n      '\u003cp class=\"side-foot\">\u003ca href=\"' + ROOT + 'kit.html\">Витрина блоков\u003c/a>\u003c/p>\u003c/nav>' +\n      '\u003cdiv class=\"scrim\">\u003c/div>');\n\n    const menu = document.querySelector(\".bar-menu\");\n    const closeNav = () => { body.classList.remove(\"nav-open\"); menu.setAttribute(\"aria-expanded\", \"false\"); };\n    menu.onclick = () => menu.setAttribute(\"aria-expanded\", String(body.classList.toggle(\"nav-open\")));\n    document.querySelector(\".scrim\").onclick = closeNav;\n    document.addEventListener(\"keydown\", (e) => {\n      if (e.key === \"Escape\" && body.classList.contains(\"nav-open\")) { closeNav(); menu.focus(); }\n    });\n\n    document.querySelector(\".bar-theme\").onclick = () => {\n      const next = document.documentElement.dataset.theme === \"dark\" ? \"light\" : \"dark\";\n      document.documentElement.dataset.theme = next;\n      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}\n    };\n\n    const nav = document.querySelector(\".side\");\n    const cur = nav.querySelector(\".is-current\");\n    if (cur) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2;\n  }\n\n  /* ---------- Главная и страница модуля ---------- */\n  function renderLists() {\n    const mods = document.getElementById(\"modules\");\n    if (mods) {\n      mods.innerHTML = C.modules.map((m, i) =>\n        '\u003cli data-mod=\"' + m.id + '\">\u003cspan class=\"mod-num\">' + (i + 1) + \"\u003c/span>\" +\n        '\u003ca class=\"mod-card\" href=\"' + m.id + '/index.html\">\u003cb>' + esc(m.title) + \"\u003c/b>\" +\n        '\u003cspan class=\"mod-about\">' + esc(m.about) + \"\u003c/span>\" +\n        '\u003cspan class=\"mod-meta\">\u003cspan>' + m.lessons.length + \" \" + plural(m.lessons.length, [\"урок\", \"урока\", \"уроков\"]) + \"\u003c/span>\" +\n        '\u003ci>\u003cb data-mod-bar=\"' + m.id + '\">\u003c/b>\u003c/i>\u003cspan data-mod-cnt=\"' + m.id + '\">\u003c/span>\u003c/span>\u003c/a>\u003c/li>').join(\"\");\n    }\n    const stats = document.getElementById(\"stats\");\n    if (stats) {\n      stats.textContent = C.modules.length + \" \" + plural(C.modules.length, [\"модуль\", \"модуля\", \"модулей\"]) +\n        \" · \" + lessons.length + \" \" + plural(lessons.length, [\"урок\", \"урока\", \"уроков\"]);\n    }\n    $$(\"[data-lessons]\").forEach((box) => {\n      const m = C.modules.find((x) => x.id === box.dataset.lessons);\n      if (!m) return;\n      box.innerHTML = m.lessons.map((l) =>\n        '\u003cli>\u003ca data-lesson=\"' + l.id + '\" href=\"' + l.id + '.html\">\u003cspan class=\"n\">' + num(l.id) + \"\u003c/span>\" +\n        '\u003cspan class=\"t\">' + esc(l.title) + '\u003c/span>\u003cspan class=\"time\">' + (l.min ? l.min + \" мин\" : \"скоро\") + \"\u003c/span>\u003c/a>\u003c/li>\").join(\"\");\n    });\n  }\n\n  /* ---------- Назад / дальше ---------- */\n  function renderPager() {\n    if (here \u003c 0) return;\n    $$(\"main > nav.pager\").forEach((nav) => {\n      const prev = order[here - 1], next = order[here + 1];\n      nav.innerHTML =\n        (prev ? '\u003ca class=\"prev\" rel=\"prev\" href=\"' + ROOT + prev.href + '\">\u003csmall>Назад\u003c/small>' + esc(prev.title) + \"\u003c/a>\" : \"\") +\n        (next ? '\u003ca class=\"next\" rel=\"next\" href=\"' + ROOT + next.href + '\">\u003csmall>Дальше\u003c/small>' + esc(next.title) + \"\u003c/a>\"\n              : '\u003ca class=\"next\" href=\"' + ROOT + 'index.html\">\u003csmall>Конец курса\u003c/small>К оглавлению\u003c/a>');\n    });\n  }\n\n  /* ---------- Пошаговая схема ---------- */\n  /* Два вида (правило V5).\n     Процесс: схема видна целиком, по стрелкам идёт синяя точка. Шаг — пункт списка steps:\n       data-at — фигура шага, data-go — через что точка идёт к ней (стрелки и фигуры по data-id).\n     Сборка: элементы с data-step появляются по одному, последний шаг — полная схема. */\n  function initStepper(fig, index) {\n    const notes = $$(\".steps > li\", fig);\n    const box = fig.querySelector(\".steps\");\n    const svg = fig.querySelector(\"svg\");\n    const parts = $$(\"[data-step]\", fig);\n    const process = !!svg && notes.some((li) => li.dataset.at);\n    const max = process ? notes.length : Math.max.apply(null, parts.map((e) => +e.dataset.step));\n    if (!(max > 1) || !box) return;\n\n    /* Под схемой два элемента: строка текста и кнопка. В строке сначала вывод из подписи,\n       во время шагов — текст шага, после последнего шага снова вывод. Номера шага нет:\n       где читатель, показывает синий на схеме. */\n    const bar = document.createElement(\"div\");\n    bar.className = \"stepper\";\n    bar.innerHTML = '\u003cdiv class=\"slot\" aria-live=\"polite\">\u003c/div>\u003cspan class=\"ctrl\">' +\n      '\u003cbutton type=\"button\" class=\"prev\" aria-label=\"Назад\">←\u003c/button>\u003cbutton type=\"button\" class=\"next\">\u003c/button>\u003c/span>';\n    box.parentNode.insertBefore(bar, box);\n    const slot = bar.querySelector(\".slot\");\n    slot.appendChild(box);\n    const cap = fig.querySelector(\":scope > figcaption\");\n    if (cap) slot.appendChild(cap);\n    const prev = bar.querySelector(\".prev\"), next = bar.querySelector(\".next\");\n\n    /* Точка на схеме процесса */\n    const NS = \"http://www.w3.org/2000/svg\";\n    const byId = (id) => svg.querySelector('[data-id=\"' + id + '\"]');\n    const isFlow = (el) => el.classList.contains(\"flow\");\n    const route = (li) => (li.dataset.go || \"\").split(/\\s+/).filter(Boolean).map(byId).filter(Boolean);\n    let token = null, run = 0;\n    /* На узком экране схема прокручивается вбок: держим точку в поле зрения (правило V14). */\n    const wide = svg && svg.closest(\".wide\");\n    const follow = (x) => {\n      if (!wide || wide.scrollWidth \u003c= wide.clientWidth + 1) return;\n      const vb = svg.viewBox.baseVal;\n      const px = (x - vb.x) * svg.getBoundingClientRect().width / vb.width;\n      const w = wide.clientWidth, pad = 48;\n      if (px \u003c wide.scrollLeft + pad || px > wide.scrollLeft + w - pad) {\n        wide.scrollTo({ left: Math.max(0, px - w / 2), behavior: calm ? \"auto\" : \"smooth\" });\n      }\n    };\n    const put = (p) => { token.setAttribute(\"cx\", p.x); token.setAttribute(\"cy\", p.y); follow(p.x); };\n    const endOf = (path) => path.getPointAtLength(path.getTotalLength());\n    const centre = (el) => {\n      const b = (el.querySelector(\".shape\") || el).getBBox();\n      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };\n    };\n    const mark = (id) => $$(\"[data-id]\", svg).forEach((e) => e.classList.toggle(\"is-now\", e.dataset.id === id));\n    /* Где точка стоит после шага: у конца последней стрелки. Без стрелок — у входа в фигуру,\n       чтобы не закрыть надпись: на конце входящей стрелки или у левого края задачи.\n       В центре — только у события (кружка) без входа. */\n    const entryOf = (el) => {\n      const b = (el.querySelector(\".shape\") || el).getBBox(), near = 3;\n      for (const f of $$(\".flow\", svg)) {\n        const p = endOf(f);\n        if (p.x >= b.x - near && p.x \u003c= b.x + b.width + near && p.y >= b.y - near && p.y \u003c= b.y + b.height + near) return p;\n      }\n      return el.classList.contains(\"task\") ? { x: b.x, y: b.y + b.height / 2 } : centre(el);\n    };\n    const restOf = (li) => {\n      const flows = route(li).filter(isFlow);\n      return flows.length ? endOf(flows[flows.length - 1]) : entryOf(byId(li.dataset.at));\n    };\n    const settle = (li) => { run++; mark(li.dataset.at); put(restOf(li)); };\n    const travel = (li) => {\n      const me = ++run, way = route(li);\n      let i = 0;\n      /* Шаг может начаться не там, где точка стоит: тогда она коротко доезжает до начала первой стрелки, а не прыгает.\n         Далеко — например, если нажали «Дальше» на полпути, — не едем через всю схему, а переносим сразу. */\n      const glide = (to, done) => {\n        const x0 = +token.getAttribute(\"cx\"), y0 = +token.getAttribute(\"cy\"), d = Math.hypot(to.x - x0, to.y - y0);\n        if (!(d > 2)) return done();\n        if (d > 120) { put(to); return done(); }\n        const t0 = performance.now(), dur = Math.max(160, d * 3);\n        (function frame(now) {\n          if (me !== run) return;\n          const t = Math.min(1, (now - t0) / dur);\n          put({ x: x0 + (to.x - x0) * t, y: y0 + (to.y - y0) * t });\n          if (t \u003c 1) requestAnimationFrame(frame); else done();\n        })(t0);\n      };\n      (function step() {\n        if (me !== run) return;\n        if (i >= way.length) { mark(li.dataset.at); return; }\n        const el = way[i++];\n        if (!isFlow(el)) { mark(el.dataset.id); setTimeout(step, 160); return; }\n        const len = el.getTotalLength(), dur = Math.max(260, len * 3);\n        const run1 = () => {\n          const t0 = performance.now();\n          (function frame(now) {\n            if (me !== run) return;\n            const t = Math.min(1, (now - t0) / dur);\n            put(el.getPointAtLength(len * t));\n            if (t \u003c 1) requestAnimationFrame(frame); else step();\n          })(t0);\n        };\n        if (i === 1) glide(el.getPointAtLength(0), run1); else run1();\n      })();\n    };\n    if (process) {\n      token = document.createElementNS(NS, \"circle\");\n      token.setAttribute(\"class\", \"token\");\n      token.setAttribute(\"r\", \"6\");\n      svg.appendChild(token);\n    }\n\n    /* Сравнение на телефоне выше экрана: после нажатия держим текущую строку в поле зрения (V14). */\n    const keep = () => {\n      const cur = parts.filter((e) => +e.dataset.step === k).map((e) => e.getBoundingClientRect());\n      if (!cur.length) return;\n      const top = Math.min.apply(null, cur.map((r) => r.top)), bottom = Math.max.apply(null, cur.map((r) => r.bottom));\n      const room = window.innerHeight - (getComputedStyle(bar).position === \"sticky\" ? bar.offsetHeight : 0);\n      const head = (document.querySelector(\".bar\") || { offsetHeight: 0 }).offsetHeight + 12; /* верх экрана закрывает шапка */\n      const dy = top \u003c head ? top - head : bottom > room - 12 ? Math.min(bottom - room + 12, top - head) : 0;\n      if (dy) window.scrollBy({ top: dy, behavior: calm ? \"auto\" : \"smooth\" });\n    };\n\n    /* Кнопка тёмная, пока схему не прошли по шагам: это главное действие на экране.\n       Дошёл до последнего шага — схема пройдена, на выводе кнопка становится тихой.\n       Отметку помним в браузере, как прогресс уроков. */\n    const key = (pageId || location.pathname) + \"#\" + index;\n    let seen = walked.has(key);\n    const label = (text, mark) => '\u003cspan class=\"label\">' + text + '\u003c/span> \u003cspan class=\"ar\" aria-hidden=\"true\">' + mark + \"\u003c/span>\";\n\n    /* k = 0 — вся схема и вывод, 1…max — шаги. */\n    let k = 0;\n    const show = (n, move, user) => {\n      k = Math.min(max, Math.max(0, n));\n      parts.forEach((e) => {\n        const s = +e.dataset.step;\n        e.classList.toggle(\"is-on\", k === 0 || s \u003c= k);\n        e.classList.toggle(\"is-now\", s === k);\n      });\n      notes.forEach((li, i) => li.classList.toggle(\"is-now\", i === k - 1));\n      fig.classList.toggle(\"is-start\", k === 0);\n      fig.classList.toggle(\"is-final\", k === 0 || k === max);\n      prev.style.visibility = k === 0 ? \"hidden\" : \"\";\n      if (k === max && !seen) { seen = true; walked.add(key); saveWalked(); }\n      next.innerHTML = k === 0 ? (seen ? label(\"По шагам ещё раз\", \"↺\") : label(\"По шагам\", \"→\"))\n        : label(k === max ? \"Итог\" : \"Дальше\", \"→\");\n      next.classList.toggle(\"is-quiet\", k === 0 && seen);\n      if (process) {\n        token.style.visibility = k === 0 ? \"hidden\" : \"\";\n        if (k === 0) { run++; mark(null); } else (move && !calm ? travel : settle)(notes[k - 1]);\n      } else if (user) keep();\n    };\n    prev.onclick = () => show(k - 1, false, true);\n    next.onclick = () => (k === max ? show(0, false, true) : show(k + 1, k > 0, true));\n    show(0, false);\n\n    /* Схема впервые на экране, а её ещё не проходили — стрелка дважды толкается вправо.\n       Один раз, без мигания по кругу; без движения в системе — без подсказки. */\n    if (!seen && !calm && \"IntersectionObserver\" in window) {\n      const watch = new IntersectionObserver((list) => {\n        if (!list.some((e) => e.isIntersecting)) return;\n        watch.disconnect();\n        if (k === 0 && !seen) setTimeout(() => next.classList.add(\"nudge\"), 400);\n      }, { threshold: 0.6 });\n      watch.observe(bar);\n      next.addEventListener(\"animationend\", () => next.classList.toggle(\"nudge\", false));\n    }\n  }\n\n  /* ---------- Тест ---------- */\n  function initQuiz(sec) {\n    const qs = $$(\".q\", sec);\n    if (!qs.length) return;\n    const counts = page === \"lesson\" && !isStub;\n    const state = new Map();\n    const result = document.createElement(\"p\");\n    result.className = \"quiz-result\";\n    result.hidden = true;\n    result.setAttribute(\"aria-live\", \"polite\");\n    sec.appendChild(result);\n\n    const finish = () => {\n      if (state.size \u003c qs.length) return;\n      const ok = Array.from(state.values()).filter(Boolean).length;\n      /* Зачёт — не больше одной ошибки, как в источнике. */\n      const pass = ok >= qs.length - 1;\n      const note = !counts ? \"\" : pass ? \" Урок отмечен как пройденный.\" : \" Урок засчитывается, если ошибок не больше одной.\";\n      result.innerHTML = \"\u003cspan>Верно \" + ok + \" из \" + qs.length + \".\" + note +\n        '\u003c/span>\u003cbutton type=\"button\" class=\"again\">Пройти ещё раз\u003c/button>';\n      result.hidden = false;\n      result.querySelector(\".again\").onclick = resetAll;\n      if (counts && pass) { done.add(pageId); saveDone(); update(); }\n    };\n\n    const resets = qs.map((q) => {\n      const right = (q.dataset.correct || \"\").split(\",\").map((s) => s.trim()).filter(Boolean);\n      const multi = right.length > 1;\n      const items = $$(\".q-opts > li\", q);\n      const btn = (li) => li.querySelector(\"button\");\n      const pressed = (li) => btn(li).getAttribute(\"aria-pressed\") === \"true\";\n      let check = null;\n\n      const grade = (picked) => {\n        const ok = picked.length === right.length && picked.every((p) => right.includes(p));\n        items.forEach((li) => {\n          const isRight = right.includes(li.dataset.opt), isPicked = picked.includes(li.dataset.opt);\n          li.classList.toggle(\"is-right\", isRight);\n          li.classList.toggle(\"is-wrong\", isPicked && !isRight);\n          li.classList.toggle(\"is-shown\", isRight || isPicked);\n          btn(li).disabled = true;\n        });\n        if (check) check.hidden = true;\n        state.set(q, ok);\n        finish();\n      };\n\n      if (multi) {\n        check = document.createElement(\"button\");\n        check.type = \"button\";\n        check.className = \"check\";\n        check.textContent = \"Проверить\";\n        check.disabled = true;\n        q.appendChild(check);\n        items.forEach((li) => {\n          btn(li).setAttribute(\"aria-pressed\", \"false\");\n          btn(li).onclick = () => {\n            btn(li).setAttribute(\"aria-pressed\", String(!pressed(li)));\n            check.disabled = !items.some(pressed);\n          };\n        });\n        check.onclick = () => grade(items.filter(pressed).map((li) => li.dataset.opt));\n      } else {\n        items.forEach((li) => { btn(li).onclick = () => grade([li.dataset.opt]); });\n      }\n\n      return () => {\n        items.forEach((li) => {\n          li.classList.remove(\"is-right\", \"is-wrong\", \"is-shown\");\n          btn(li).disabled = false;\n          if (multi) btn(li).setAttribute(\"aria-pressed\", \"false\");\n        });\n        if (check) { check.hidden = false; check.disabled = true; }\n      };\n    });\n\n    function resetAll() {\n      state.clear();\n      resets.forEach((r) => r());\n      result.hidden = true;\n      qs[0].scrollIntoView({ block: \"center\", behavior: calm ? \"auto\" : \"smooth\" });\n    }\n  }\n\n  /* ---------- Кнопка «пройдено» ---------- */\n  function initDoneBox() {\n    if (page !== \"lesson\" || isStub) return;\n    const pager = document.querySelector(\"main > nav.pager\");\n    if (!pager) return;\n    const box = document.createElement(\"div\");\n    box.className = \"done-box\";\n    box.innerHTML = '\u003cbutton type=\"button\" data-done-btn aria-pressed=\"false\">\u003c/button>';\n    pager.parentNode.insertBefore(box, pager);\n    box.firstChild.onclick = () => {\n      if (done.has(pageId)) done.delete(pageId); else done.add(pageId);\n      saveDone();\n      update();\n    };\n  }\n\n  /* ---------- Витрина: показываем разметку каждого блока ---------- */\n  /* Длинные слова в таблицах: на узком экране переносим по слогам, а не где попало. */\n  function softHyphens(cell) {\n    const vowel = (c) => !!c && \"аеёиоуыэюя\".includes(c.toLowerCase());\n    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);\n    for (let n; (n = walker.nextNode()); ) {\n      n.nodeValue = n.nodeValue.replace(/[а-яё]{10,}/gi, (w) => {\n        let out = \"\";\n        for (let i = 0; i \u003c w.length; i++) {\n          out += w[i];\n          const next = w[i + 1];\n          if (i >= 2 && i \u003c w.length - 3 && vowel(w[i]) && !vowel(next) && !\"йьъ\".includes(next.toLowerCase()) && vowel(w[i + 2])) out += \"­\";\n        }\n        return out;\n      });\n    }\n  }\n\n  function initKit() {\n    $$(\".kit-demo\").forEach((demo) => {\n      const lines = (demo.dataset.code || demo.innerHTML).replace(/^\\s*\\n/, \"\").replace(/\\s+$/, \"\").split(\"\\n\");\n      const pad = Math.min.apply(null, lines.filter((l) => l.trim()).map((l) => l.match(/^\\s*/)[0].length));\n      const box = document.createElement(\"details\");\n      box.className = \"kit-code\";\n      box.innerHTML = \"\u003csummary>Разметка\u003c/summary>\u003cpre>\u003ccode>\" + esc(lines.map((l) => l.slice(pad)).join(\"\\n\")) + \"\u003c/code>\u003c/pre>\";\n      demo.insertAdjacentElement(\"afterend\", box);\n    });\n  }\n\n  /* Витрину читаем первой: до того как скрипт добавит в блоки свои кнопки. */\n  initKit();\n  document.querySelectorAll(\".table-wrap th, .table-wrap td\").forEach(softHyphens);\n  renderShell();\n  renderLists();\n  renderPager();\n  $$(\"[data-stepper]\").forEach((fig, i) => initStepper(fig, i));\n  $$(\"section.quiz\").forEach(initQuiz);\n  initDoneBox();\n  update();\n})();\n";
+  var HOME = "m1";
+  var FILE = "module-01.html";
+  /* Любая ссылка курса — «1-1.html», «#m1/1-2.html», «#index.html» — ведёт на страницу в этом файле. */
+  function keyOf(href) {
+    var m = /(\d+-\d+)\.html$/.exec(href || "");
+    if (m) return PAGES[m[1]] ? m[1] : null;
+    return /index\.html$/.test(href || "") ? HOME : null;
+  }
+  function show(key) {
+    var p = PAGES[key] || PAGES[HOME], b = document.body;
+    document.title = p.title;
+    b.className = "";
+    b.dataset.page = p.page; b.dataset.id = p.id; b.dataset.status = p.status;
+    b.innerHTML = p.html;
+    var s = document.createElement("script");
+    s.textContent = CODE;
+    b.appendChild(s);
+    /* Оглавления курса в файле нет: «назад» со страницы модуля убираем, конец модуля ведёт к его началу. */
+    Array.prototype.forEach.call(document.querySelectorAll("main > nav.pager a"), function (a) {
+      if (a.classList.contains("prev") && p.key === HOME) a.remove();
+      var small = a.querySelector("small");
+      if (small && small.textContent === "Конец курса") a.innerHTML = "<small>Конец модуля</small>К началу модуля";
+    });
+    /* На сайте — кнопка «Скачать HTML». В скачанном файле она не нужна. */
+    var theme = document.querySelector(".bar .bar-theme");
+    if (theme && location.protocol !== "file:") theme.insertAdjacentHTML("beforebegin",
+      '<a class="bar-download" href="' + FILE + '" download aria-label="Скачать HTML" title="Файл откроется без интернета">' +
+      '<span class="long">Скачать HTML</span><span class="short">Скачать</span></a>');
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    var key = a && keyOf(a.getAttribute("href"));
+    if (!key) return;
+    e.preventDefault();
+    if (location.hash === "#" + key) show(key); else location.hash = key;
+  }, true);
+  window.addEventListener("hashchange", function () { show(keyOf(location.hash) || location.hash.slice(1)); });
+  show(keyOf(location.hash) || location.hash.slice(1) || HOME);
+})();</script>
+</body>
+</html>
