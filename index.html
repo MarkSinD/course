@@ -227,6 +227,8 @@ section > h2 + * { margin-top: 12px; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .compare > * > * + * { margin-top: 6px; }
 .was { color: var(--muted); }
+/* .pair — два равных текста рядом, без «до» и «после»: левый не серый */
+.compare.pair .was { color: var(--text); }
 @media (max-width: 560px) { .compare { grid-template-columns: 1fr; gap: 18px; } }
 
 /* ---------- Схема: без рамки, часть страницы ---------- */
@@ -292,8 +294,8 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
   .cmp td { padding: 2px 0; border: 0; }
   .cmp td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
   .cmp td .beat { margin-top: 4px; }
-  /* Карточки сравнения выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
-  .viz:has(table.cmp) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
+  /* Карточки сравнения и слои выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
+  .viz:has(table.cmp) > .stepper, .viz:has(> .layers) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
 }
 
 /* ---------- Поток со стрелками ---------- */
@@ -340,6 +342,7 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
 }
 .layer.key { border-width: 2px; }
 .layer > b { flex: none; min-width: 8.5em; font-weight: 600; }
+.layers.wide > .layer > b { min-width: 10.5em; } /* длинные имена слоёв */
 .layer > span { font-size: .88rem; color: var(--muted); }
 .layers.nest > .layer:nth-child(2) { margin-inline: 14px; }
 .layers.nest > .layer:nth-child(3) { margin-inline: 28px; }
@@ -540,6 +543,11 @@ main.site { margin-left: 0; padding-top: 56px; }
       <b>Модуль 2. Постановка задачи агенту</b>
       <span class="about">Когда хватит одной фразы, а когда задачу агенту нужно описать подробно.</span>
       <span class="acts"><a class="btn" href="module-02.html">Открыть</a><a class="get" href="module-02.html" download>Скачать HTML</a></span>
+    </li>
+    <li>
+      <b>Модуль 3. Спецификация</b>
+      <span class="about">Как записать поведение, по которому принимают результат.</span>
+      <span class="acts"><a class="btn" href="module-03.html">Открыть</a><a class="get" href="module-03.html" download>Скачать HTML</a></span>
     </li>
   </ol>
 </main>

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Модуль 3. Спецификация — AI-driven PDLC</title>
+<style>
+/* Каркас курса. Без внешних зависимостей: открывается двойным кликом. */
+
+/* ---------- Переменные ---------- */
+:root {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+  --maxw: 720px;
+  --vizw: 880px;           /* схема и таблица на широком экране */
+  --side: 304px;
+  --bar: 56px;
+  --r: 14px;
+  --r-sm: 9px;
+
+  /* Каркас серый. Синий — только смысл на схеме: текущий шаг и главное (правило V6). */
+  --bg: #ffffff;
+  --bg-soft: #fafafa;      /* оглавление слева */
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;    /* настоящая вещь в pre, наведение */
+  --select: #ededef;       /* текущий урок в оглавлении */
+  --text: #18181b;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --strong: #d4d4d8;       /* рамка кнопки */
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --on-accent: #ffffff;
+
+  /* Цвета со смыслом (правило V6). Остальное — цвета текста и серое. */
+  --warn: #8a5300;   --warn-soft: #fff0d1;   /* найденная проблема */
+  --check: #18794e;  --check-soft: #e3f4ea;  /* только ответ теста: верный. Прогресс и «пройдено» — тёмные (V6) */
+  --bad: #b42318;    --bad-soft: #fde8e5;    /* неверный ответ */
+
+  --shadow: 0 1px 2px rgba(20, 20, 30, .05), 0 8px 24px rgba(20, 20, 30, .06);
+}
+
+:root[data-theme="dark"] {
+  --bg: #111113;
+  --bg-soft: #141416;
+  --surface: #18181b;
+  --surface-2: #232326;
+  --select: #27272a;
+  --text: #ededef;
+  --muted: #a1a1aa;
+  --line: #2a2a2e;
+  --strong: #3f3f46;
+  --accent: #7ea6ff;
+  --accent-soft: #1b2748;
+  --on-accent: #0e1220;
+
+  --warn: #f2b65a;   --warn-soft: #33270f;
+  --check: #57d08a;  --check-soft: #15291d;
+  --bad: #ff8a80;    --bad-soft: #351a18;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .28);
+}
+
+/* ---------- База ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 17px; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 16px); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.65;
+}
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; letter-spacing: -.015em; }
+h1 { font-size: clamp(1.8rem, 1.2rem + 2.6vw, 2.5rem); font-weight: 650; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+p, ul, ol, dl, figure, pre { margin: 0; }
+a { color: var(--text); text-decoration-color: var(--strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+code { font-family: var(--mono); font-size: .88em; background: var(--surface-2); padding: .1em .35em; border-radius: 5px; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
+[hidden] { display: none !important; }
+.nowrap { white-space: nowrap; }
+
+/* Настоящая вещь: чат, вывод тестов, логи, код. Только у неё серый фон. */
+pre {
+  padding: 10px 14px; border-radius: 8px; background: var(--surface-2);
+  font-family: var(--mono); font-size: .84rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+pre b { color: var(--accent); font-weight: 650; }
+mark { padding: .05em .3em; border-radius: 4px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Верхняя панель ---------- */
+.bar {
+  position: fixed; inset: 0 0 auto 0; height: var(--bar); z-index: 30;
+  display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.bar-title { font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; }
+.bar-spacer { flex: 1; }
+.bar-progress { display: flex; align-items: center; gap: 10px; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.bar-progress i { display: block; width: 72px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.bar-progress b { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--text); transition: width .4s; }
+
+.icon-btn {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.bar-menu { display: none; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h18v2.4H3zm0 5.8h18v2.4H3zm0 5.8h18V19H3z'/%3E%3C/svg%3E"); }
+.bar-theme { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2.4a7.6 7.6 0 0 0 0 15.2z'/%3E%3C/svg%3E"); }
+
+/* ---------- Оглавление слева ---------- */
+.side {
+  position: fixed; top: var(--bar); bottom: 0; left: 0; width: var(--side); z-index: 20;
+  overflow: auto; padding: 14px 10px 32px;
+  background: var(--bg-soft); border-right: 1px solid var(--line);
+}
+.side-mod > summary {
+  list-style: none; display: flex; gap: 10px; align-items: flex-start;
+  padding: 8px; border-radius: 10px; cursor: pointer;
+  font-size: .88rem; font-weight: 500; line-height: 1.3;
+}
+.side-mod > summary::-webkit-details-marker { display: none; }
+.side-mod > summary:hover { background: var(--surface-2); }
+.side-mod .num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: .74rem; font-weight: 500; border: 1px solid var(--line); color: var(--muted);
+}
+.side-mod[open] .num { border-color: var(--strong); color: var(--text); }
+.side-mod .cnt { margin-left: auto; padding-top: 3px; font-size: .74rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.side-mod ul { list-style: none; margin: 2px 0 10px; padding: 0 0 0 22px; }
+.side-mod a {
+  display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px;
+  color: var(--text); text-decoration: none; font-size: .84rem; line-height: 1.35;
+}
+.side-mod a:hover { background: var(--surface-2); }
+.side-mod a.is-stub { color: var(--muted); }
+.side-mod a.is-current { background: var(--select); font-weight: 500; }
+.dot { flex: none; width: 13px; height: 13px; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .55; }
+.is-done > .dot { opacity: 1; border-color: var(--text); background: var(--text); box-shadow: inset 0 0 0 2.5px var(--bg); }
+.side-intro .dot { visibility: hidden; }
+.side-foot { margin: 14px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: .8rem; }
+.side-foot a { color: var(--muted); }
+.scrim { display: none; }
+
+/* ---------- Колонка с текстом ---------- */
+main { margin-left: var(--side); padding: calc(var(--bar) + 44px) 24px 96px; }
+main > * { max-width: var(--maxw); margin-left: auto; margin-right: auto; }
+/* Ритм отступов — четыре ступени:
+   8 — внутри одной группы (заголовок урока и его время),
+   16 — между абзацами,
+   32 — между текстом и схемой, примером или термином: это отдельные вещи,
+   56 — между разделами. Заголовок раздела ближе к своему тексту, чем к прошлому разделу. */
+main > * + * { margin-top: 56px; }
+section > * + *, header:not(.bar) > * + *, .kit-demo > * + * { margin-top: 16px; }
+section > * + :is(figure, aside, .compare), section > :is(figure, aside, .compare) + * { margin-top: 32px; }
+section > h2 + * { margin-top: 12px; }
+.lesson-head > h1, .lesson-head > .meta { margin-top: 8px; }
+.lesson-head > .goal { margin-top: 20px; }
+@media (max-width: 520px) {
+  main > * + * { margin-top: 44px; }
+  section > * + :is(figure, aside, .compare), section > :is(figure, aside, .compare) + * { margin-top: 24px; }
+}
+
+@media (max-width: 1000px) {
+  main { margin-left: 0; padding-left: 18px; padding-right: 18px; }
+  .bar-menu { display: grid; }
+  .side { width: min(86vw, 330px); transform: translateX(-102%); visibility: hidden; transition: transform .25s, visibility .25s; box-shadow: var(--shadow); }
+  .nav-open .side { transform: none; visibility: visible; }
+  .nav-open .scrim { display: block; position: fixed; inset: var(--bar) 0 0 0; z-index: 15; background: rgba(0, 0, 0, .35); }
+}
+@media (max-width: 520px) {
+  html { font-size: 16px; }
+  .bar { gap: 8px; padding: 0 12px; }
+  .bar-progress { font-size: .75rem; }
+  .bar-progress i { display: none; }
+  .table-wrap table { table-layout: fixed; }
+  .table-wrap th, .table-wrap td { padding: 8px 4px; font-size: .86rem; overflow-wrap: anywhere; }
+}
+
+/* ---------- Шапка урока ---------- */
+.eyebrow { font-size: .88rem; font-weight: 500; color: var(--muted); }
+.lead { font-size: 1.12rem; color: var(--muted); }
+.meta { display: flex; gap: 14px; flex-wrap: wrap; }
+.time, .tag { font-size: .85rem; color: var(--muted); }
+.goal b { font-weight: 600; }
+
+/* ---------- Подписи блоков: мелкие серые заглавные, без рамок ---------- */
+.situation::before, .term::before, .example::before, .was::before, .now::before {
+  display: block; margin-bottom: 6px;
+  font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.situation::before { content: "Ситуация"; }
+.term::before { content: "Термин"; }
+.example::before { content: "Пример"; }
+.was::before { content: "Было"; }
+.now::before { content: "Стало"; color: var(--text); }
+.situation[data-label]::before, .term[data-label]::before, .example[data-label]::before,
+.was[data-label]::before, .now[data-label]::before { content: attr(data-label); }
+
+.situation { font-size: 1.05rem; }
+.example > * + * { margin-top: 10px; }
+
+/* ---------- Раздел ---------- */
+.lesson { counter-reset: part; }
+.part > h2 { display: flex; gap: 12px; align-items: baseline; }
+.part > h2::before {
+  counter-increment: part; content: counter(part);
+  flex: none; min-width: .9em; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.part ul, .part ol:not([class]), .summary ol { padding-left: 1.3em; }
+.part li + li { margin-top: 6px; }
+
+/* ---------- Было / стало ---------- */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.compare > * > * + * { margin-top: 6px; }
+.was { color: var(--muted); }
+/* .pair — два равных текста рядом, без «до» и «после»: левый не серый */
+.compare.pair .was { color: var(--text); }
+@media (max-width: 560px) { .compare { grid-template-columns: 1fr; gap: 18px; } }
+
+/* ---------- Схема: без рамки, часть страницы ---------- */
+.viz > * + * { margin-top: 16px; }
+/* Текст — 720 px, чтобы строка читалась. Схема и таблица выходят за колонку, если есть место, — до 880 px.
+   Место — ширина окна без оглавления, полей и полосы прокрутки. */
+.viz {
+  --room: calc(100vw - var(--side) - 64px);
+  --over: clamp(0px, (var(--room) - var(--maxw)) / 2, (var(--vizw) - var(--maxw)) / 2);
+  margin-inline: calc(-1 * var(--over));
+}
+main > .viz { max-width: var(--vizw); margin-inline: auto; }
+/* Строка шага и подпись — по колонке текста: левый край текста урока не прыгает. */
+.viz > .stepper, .viz > figcaption { margin-inline: var(--over); }
+@media (max-width: 1000px) { .viz { --room: calc(100vw - 52px); } }
+.viz figcaption { font-size: .92rem; color: var(--muted); }
+
+/* Главное — синее, найденная проблема — жёлтая (правило V6). */
+.key { --c: var(--accent); --c-soft: var(--accent-soft); }
+.warn { --c: var(--warn); --c-soft: var(--warn-soft); }
+
+/* Широкая схема на телефоне прокручивается вбок (правило V14). */
+.wide { overflow-x: auto; overscroll-behavior-x: contain; }
+.wide > svg { min-width: 560px; }
+
+/* ---------- Схема на SVG: фигуры BPMN ---------- */
+.viz svg { display: block; width: 100%; height: auto; }
+.viz svg text { font-family: var(--font); font-size: 14px; fill: var(--text); }
+.viz svg .note { font-size: 13px; fill: var(--muted); }
+.viz svg .lane { font-weight: 600; fill: var(--muted); }
+.viz svg .rule { stroke: var(--line); stroke-width: 1; }
+.viz svg .shape { fill: var(--bg); stroke: var(--text); stroke-width: 1.2; transition: stroke .25s, fill .25s; }
+.viz svg .end .shape { stroke-width: 3; }
+.viz svg .flow { fill: none; stroke: var(--text); stroke-width: 1.2; }
+.viz svg .tip { fill: var(--text); }
+.viz svg .token { fill: var(--accent); }
+.viz svg .warn .shape { stroke: var(--warn); fill: var(--warn-soft); }
+/* Текущая фигура процесса — синяя. */
+.viz svg [data-id].is-now .shape, .viz svg .key .shape { stroke: var(--accent); stroke-width: 2; fill: var(--accent-soft); }
+.viz svg .end[data-id].is-now .shape, .viz svg .end.key .shape { stroke-width: 3; }
+/* Значок людей в круге выпуска: изменение дошло до клиентов. Синеет вместе с фигурой. */
+.viz svg .icon { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+.viz svg [data-id].is-now .icon, .viz svg .key .icon { stroke: var(--accent); }
+
+/* Сравнение подходов: строка — подход, столбец — вопрос. Текущая строка синяя целиком — её видно и при взгляде по столбцам.
+   Узкая таблица в три столбца сжимается, а не уезжает вбок. */
+.wide > table { min-width: 640px; }
+.wide > table:not(:has(th:nth-child(4))) { min-width: 0; }
+.viz td { vertical-align: middle; }
+.viz tr[data-step] > td { transition: color .25s; }
+.viz tr[data-step].is-now > td { color: var(--accent); }
+.viz [data-step].is-now .shape, .viz [data-step].is-now .icon { stroke: var(--accent); }
+.viz .beat { display: flex; align-items: center; gap: 10px; }
+.viz .beat svg { width: 240px; flex: none; }
+.viz tr[data-step] > td:first-child, .viz .beat { white-space: nowrap; }
+/* На телефоне строка сравнения — карточка: имя подхода, под ним ответы с вопросом из заголовка. */
+@media (max-width: 560px) {
+  .wide > table.cmp { min-width: 0; }
+  .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; }
+  .cmp thead { display: none; }
+  .cmp tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .cmp tr:last-child { border-bottom: 0; }
+  .cmp td { padding: 2px 0; border: 0; }
+  .cmp td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .cmp td .beat { margin-top: 4px; }
+  /* Карточки сравнения и слои выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
+  .viz:has(table.cmp) > .stepper, .viz:has(> .layers) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
+}
+
+/* ---------- Поток со стрелками ---------- */
+.flow { list-style: none; padding: 0; display: flex; gap: 32px; align-items: stretch; }
+.flow > li {
+  position: relative; flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 12px 10px; text-align: center;
+  border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
+  transition: opacity .35s;
+}
+.flow > li.key { border-width: 2px; }
+.flow > li > b { font-size: .95rem; font-weight: 600; line-height: 1.25; }
+.flow > li > small { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+.flow > li + li::before {
+  content: ""; position: absolute; top: 50%; left: -33px; width: 25px; height: 1.25px; background: var(--text);
+}
+.flow > li + li::after {
+  content: ""; position: absolute; top: 50%; left: -9px; margin-top: -4.5px;
+  border-left: 8px solid var(--text); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent;
+}
+@media (max-width: 640px) {
+  .flow { flex-direction: column; gap: 30px; }
+  .flow > li { flex: none; }
+  .flow > li + li::before { top: -31px; left: 50%; width: 1.25px; height: 23px; }
+  .flow > li + li::after {
+    top: -9px; left: 50%; margin: 0 0 0 -4.5px;
+    border-top: 8px solid var(--text); border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 0;
+  }
+}
+
+/* ---------- Сцена: чат, ответ модели, вывод тестов, логи ---------- */
+.scene { list-style: none; padding: 0; display: grid; gap: 18px; }
+.scene > li { padding-left: 16px; border-left: 2px solid var(--line); transition: opacity .3s; }
+.scene > li > * + * { margin-top: 8px; }
+.scene .who { font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Слои ---------- */
+.layers { display: grid; gap: 8px; }
+.layer {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; padding: 10px 14px;
+  border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
+  transition: opacity .35s;
+}
+.layer.key { border-width: 2px; }
+.layer > b { flex: none; min-width: 8.5em; font-weight: 600; }
+.layers.wide > .layer > b { min-width: 10.5em; } /* длинные имена слоёв */
+.layer > span { font-size: .88rem; color: var(--muted); }
+.layers.nest > .layer:nth-child(2) { margin-inline: 14px; }
+.layers.nest > .layer:nth-child(3) { margin-inline: 28px; }
+.layers.nest > .layer:nth-child(4) { margin-inline: 42px; }
+.layers.nest > .layer:nth-child(5) { margin-inline: 56px; }
+
+/* ---------- Лёгкая таблица ---------- */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: .74rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+th:first-child, td:first-child { padding-left: 0; }
+tr:last-child > td { border-bottom: 0; }
+td:first-child { font-weight: 500; }
+
+/* ---------- Пошаговая схема ---------- */
+/* Без JavaScript подписи шагов — нумерованный список под полной схемой. */
+.steps { list-style: decimal; padding-left: 1.6em; font-size: .95rem; }
+.steps > li + li { margin-top: 6px; }
+.steps pre { margin-top: 8px; }
+
+/* Скрипт собирает строку под схемой: одно место для текста и кнопка.
+   Видно только текущее: вывод или шаг. Высота идёт за текстом, пустого места нет;
+   схема и кнопка при этом стоят на месте, сдвигается только то, что ниже. */
+.stepper {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text ctrl";
+  gap: 10px 18px; align-items: start;
+}
+.stepper .slot { grid-area: text; display: grid; }
+.stepper .slot > * { grid-area: 1 / 1; margin: 0; }
+.stepper .steps { display: grid; list-style: none; padding: 0; font-size: 1rem; }
+.stepper .steps > li { grid-area: 1 / 1; margin: 0; }
+.stepper .steps > li:not(.is-now) { display: none; }
+.viz .stepper figcaption { font-size: 1rem; color: var(--text); }
+.viz:not(.is-start) .stepper figcaption { display: none; }
+.stepper .ctrl { grid-area: ctrl; display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.stepper button { border: 0; background: none; color: var(--muted); }
+.stepper .prev { padding: 2px 10px; font-size: 1.1rem; line-height: 1; }
+.stepper .prev:hover { color: var(--text); }
+/* Пока схему не прошли, кнопка тёмная, как «Начать» и «Проверить». Пройдена — тихая, с обводкой. */
+.stepper .next {
+  padding: 5px 14px; border: 1px solid var(--text); border-radius: 8px; background: var(--text); color: var(--bg);
+  font-size: .92rem; font-weight: 500; transition: background .15s, color .15s, border-color .15s, opacity .15s;
+}
+.stepper .next:hover { opacity: .88; }
+.stepper .next.is-quiet { border-color: var(--strong); background: none; color: var(--text); }
+.stepper .next.is-quiet:hover { opacity: 1; background: var(--surface-2); }
+.stepper .next .ar { display: inline-block; }
+.stepper .next.nudge .ar { animation: nudge .7s ease-in-out 2; }
+@keyframes nudge { 50% { transform: translateX(5px); } }
+@media (max-width: 520px) {
+  .stepper { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "ctrl"; }
+  .stepper .ctrl { justify-self: end; }
+}
+
+/* Полосы и сцена: элементы появляются по шагам. На последнем шаге видно всё (правило V5). */
+[data-step] { transition: opacity .35s, visibility .35s; }
+.js [data-stepper]:not(.is-final) .scene > li[data-step]:not(.is-on) { display: none; }
+.js [data-stepper] .scene > li.is-now { border-left-color: var(--accent); }
+.js [data-stepper] .flow > li.is-now, .js [data-stepper] .layer.is-now { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Кнопки ---------- */
+.btn, .done-box button, .quiz button.check, .quiz button.again {
+  display: inline-flex; align-items: center; justify-content: center; padding: 8px 18px; border-radius: 8px;
+  border: 1px solid var(--strong); background: var(--surface); font-size: .9rem; font-weight: 500; text-decoration: none; color: var(--text);
+  transition: background .15s, border-color .15s, opacity .15s;
+}
+.done-box button:hover, .quiz button.again:hover { background: var(--surface-2); }
+.btn, .quiz button.check { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn:hover { opacity: .88; }
+.quiz button.check:disabled { opacity: .4; }
+
+/* ---------- Заглушки ---------- */
+.todo, .viz-todo {
+  padding: 14px 16px; border-radius: var(--r-sm);
+  border: 1.5px dashed var(--muted); background: transparent; color: var(--muted); font-size: .92rem;
+}
+.todo-inline { color: var(--muted); border-bottom: 1.5px dashed var(--muted); }
+.viz-todo dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+.viz-todo dt { font-weight: 700; }
+.viz-todo dd { margin: 0; }
+.viz-todo figcaption { font-style: italic; }
+.stub-note { padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); font-size: .92rem; }
+
+/* ---------- Итог ---------- */
+.summary { padding-top: 28px; border-top: 1px solid var(--line); }
+.summary ol { list-style: none; padding: 0; counter-reset: sum; }
+.summary li { position: relative; padding-left: 30px; counter-increment: sum; }
+.summary li + li { margin-top: 10px; }
+.summary li::before {
+  content: counter(sum); position: absolute; left: 0; top: 0;
+  font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.summary li.todo { padding-left: 46px; }
+.summary li.todo::before { left: 16px; top: 14px; }
+
+/* ---------- Тест ---------- */
+.quiz { counter-reset: q; }
+.q { padding-top: 18px; border-top: 1px solid var(--line); }
+.q-text { font-weight: 600; }
+.q-text::before { counter-increment: q; content: counter(q) ". "; color: var(--muted); }
+.q-opts { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px; }
+.q-opts button {
+  width: 100%; text-align: left; padding: 10px 14px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: var(--surface); line-height: 1.4;
+  transition: border-color .15s, background .15s;
+}
+.q-opts button:hover:not(:disabled) { border-color: var(--muted); }
+.q-opts button[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
+.q-opts .is-right > button { border-color: var(--check); background: var(--check-soft); color: var(--text); }
+.q-opts .is-wrong > button { border-color: var(--bad); background: var(--bad-soft); color: var(--text); }
+.why { margin: 6px 2px 4px; font-size: .88rem; color: var(--muted); }
+.js .q-opts li:not(.is-shown) > .why { display: none; }
+.q .check { margin-top: 12px; }
+.quiz-result { padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.quiz-result span { flex: 1 1 14em; font-weight: 500; }
+
+/* ---------- «Пройдено» и навигация ---------- */
+.done-box { text-align: center; }
+.done-box button[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.pager a { display: block; color: var(--text); text-decoration: none; line-height: 1.35; }
+.pager a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pager small { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pager .next { grid-column: 2; text-align: right; }
+@media (max-width: 520px) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
+
+/* ---------- Оглавление на главной ---------- */
+.hero-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.btn { padding: 11px 26px; font-size: 1rem; }
+.stats { font-size: .9rem; color: var(--muted); }
+.mods { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+.mods > li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.mod-num { padding-top: 15px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-done > .mod-num { color: var(--text); }
+.mod-card { display: block; padding: 14px 0 18px; color: var(--text); text-decoration: none; }
+.mod-card b { display: block; font-size: 1.05rem; line-height: 1.3; transition: color .15s; }
+.mod-card:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.mod-about { display: block; margin-top: 2px; font-size: .9rem; color: var(--muted); }
+.mod-meta { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: .78rem; color: var(--muted); }
+.mod-meta i { flex: 1; max-width: 220px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.mod-meta i b { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--text); transition: width .4s; }
+
+/* ---------- Список уроков на странице модуля ---------- */
+.lesson-list { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+.lesson-list a {
+  display: flex; gap: 12px; align-items: baseline; padding: 12px 0;
+  border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none;
+}
+.lesson-list a:hover .t { text-decoration: underline; text-underline-offset: 3px; }
+.lesson-list .n { flex: none; min-width: 2.4em; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lesson-list .t { flex: 1; }
+.lesson-list .time { flex: none; }
+.lesson-list .is-done .n { color: var(--text); }
+
+/* ---------- Витрина блоков ---------- */
+.kit-item { padding-top: 12px; border-top: 1px solid var(--line); }
+.kit-note { font-size: .92rem; color: var(--muted); }
+.kit-code > summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
+.kit-code pre { margin-top: 8px; padding: 14px; font-size: .78rem; line-height: 1.5; overflow: auto; white-space: pre; overflow-wrap: normal; }
+.kit-code code { background: none; padding: 0; font-size: inherit; }
+
+/* В файле один модуль: витрины блоков нет. */
+.side-foot { display: none; }
+.bar-download {
+  height: 38px; display: inline-flex; align-items: center; padding: 0 12px; flex: none;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  color: var(--text); font-size: .85rem; text-decoration: none; white-space: nowrap;
+}
+.bar-download:hover { background: var(--surface-2); }
+.bar-download .short { display: none; }
+/* На телефоне шапке не хватает места: вместо прогресса — кнопка «Скачать». */
+@media (max-width: 520px) {
+  .bar:has(.bar-download) .bar-progress { display: none; }
+  .bar-download { padding: 0 10px; }
+  .bar-download .long { display: none; }
+  .bar-download .short { display: inline; }
+}
+</style>
+<script>/* Ставит тему до отрисовки страницы, чтобы экран не мигал. */
+(function () {
+  var root = document.documentElement;
+  root.classList.add("js");
+  var theme = null;
+  try { theme = localStorage.getItem("aipdlc.theme"); } catch (e) {}
+  if (theme !== "light" && theme !== "dark") {
+    theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  root.dataset.theme = theme;
+})();
+</script>
+</head>
+<body>
+<script>window.COURSE = {"title":"AI-driven PDLC и E-shape инженер","short":"AI-driven PDLC","modules":[{"id":"m3","title":"Спецификация","about":"Как записать поведение, по которому принимают результат.","lessons":[{"id":"3-1","title":"Спецификация для приёмки результата","min":10,"status":"ready"},{"id":"3-2","title":"Мастер системы и дельта изменения","min":10,"status":"ready"},{"id":"3-3","title":"Дельта одного изменения до выпуска","min":10,"status":"ready"}]}]};</script>
+<script>
+(function () {
+  var PAGES = {"m3":{"key":"m3","title":"Модуль 3. Спецификация — AI-driven PDLC","page":"module","id":"m3","status":"ready","html":"\n\n\u003cmain class=\"module\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 3\u003c/p>\n    \u003ch1>Спецификация\u003c/h1>\n    \u003cp class=\"lead\">Как записать поведение, по которому принимают результат.\u003c/p>\n  \u003c/header>\n\n  \u003csection>\n    \u003cp>Ты делаешь сервис онлайн-записи. В модуле 2 ты собрал для агента пакет: клиент видит «Занят» у занятого слота прямо в расписании, ещё до записи.\u003c/p>\n    \u003cp>Утром агент присылает коммит, и ты смотришь, какие строки кода он изменил. Пакет остался в чате с агентом, рядом с кодом его нет. Как понять, что получилось то поведение, о котором договорились? И как продолжит задачу коллега, если твой чат он не видит?\u003c/p>\n    \u003cp>После модуля ты запишешь рядом с кодом, какое поведение ждёшь от задачи, и по этой спецификации примешь результат агента.\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz\">\n    \u003col class=\"flow\">\n      \u003cli>\u003cb>Спецификация\u003c/b>\u003csmall>урок 3.1 · по какой спецификации принимают результат\u003c/small>\u003c/li>\n      \u003cli>\u003cb>Мастер и дельта\u003c/b>\u003csmall>урок 3.2 · что в сервисе есть сейчас и что меняет задача\u003c/small>\u003c/li>\n      \u003cli>\u003cb>Дельта до выпуска\u003c/b>\u003csmall>урок 3.3 · как вести дельту, пока задача не выпущена\u003c/small>\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Сначала решаешь, по какому поведению примешь результат, потом отделяешь старое поведение от нового и правишь дельту вместе с кодом.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection>\n    \u003ch2>Уроки\u003c/h2>\n    \u003col class=\"lesson-list\" data-lessons=\"m3\">\u003c/ol>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"3-1":{"key":"3-1","title":"3.1. Спецификация для приёмки результата — AI-driven PDLC","page":"lesson","id":"3-1","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 3 · Урок 3.1\u003c/p>\n    \u003ch1>Спецификация для приёмки результата\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> записать для задачи сценарий «дано / когда / тогда» и отличить критерий приёмки этой задачи от условия готовности, общего для всех задач.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Ты делаешь сервис онлайн-записи. В уроке 2.3 ты собрал пакет намерения: клиент видит «Занят» у занятого слота прямо в расписании, ещё до записи.\u003c/p>\n    \u003cp>Пакет ты собрал до кода, но в репозиторий не положил: он остался в чате с агентом. К утру агент прислал коммит в три файла: получилось ли поведение, о котором договорилась команда, по коду не понять. Смотреть коммит будет и ревьюер, а твоего чата он не видел. Что должно лежать рядом с кодом, чтобы результат мог принять любой в команде?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003csvg viewBox=\"0 0 680 260\" role=\"img\">\n        \u003ctitle>Две дорожки: человек и агент. Начало — задача. Ромб «Останется в сервисе?»: нет — быстрый режим. Да — человек пишет спецификацию, агент пишет код. Человек проверяет ромбом «Как в спецификации?»: нет — код возвращается агенту, да — результат можно принять.\u003c/title>\n        \u003cdefs>\u003cmarker id=\"tip-spec\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n        \u003cline class=\"rule\" x1=\"30\" y1=\"150\" x2=\"650\" y2=\"150\"/>\n        \u003ctext class=\"lane\" x=\"30\" y=\"22\">Человек\u003c/text>\n        \u003ctext class=\"lane\" x=\"30\" y=\"172\">Агент\u003c/text>\n\n        \u003cpath class=\"flow\" data-id=\"f0\" d=\"M122 60H178\" marker-end=\"url(#tip-spec)\"/>\n        \u003cpath class=\"flow\" data-id=\"fy1\" d=\"M222 60H250\" marker-end=\"url(#tip-spec)\"/>\n        \u003cpath class=\"flow\" data-id=\"fn1\" d=\"M200 82V116\" marker-end=\"url(#tip-spec)\"/>\n        \u003cpath class=\"flow\" data-id=\"f1\" d=\"M380 60H420V170\" marker-end=\"url(#tip-spec)\"/>\n        \u003cpath class=\"flow\" data-id=\"f2\" d=\"M480 193H500V60H518\" marker-end=\"url(#tip-spec)\"/>\n        \u003cpath class=\"flow\" data-id=\"fy\" d=\"M562 60H598\" marker-end=\"url(#tip-spec)\"/>\n        \u003cpath class=\"flow\" data-id=\"fn\" d=\"M540 82V236H420V216\" marker-end=\"url(#tip-spec)\"/>\n        \u003ctext class=\"note\" x=\"228\" y=\"52\">да\u003c/text>\n        \u003ctext class=\"note\" x=\"208\" y=\"100\">нет\u003c/text>\n        \u003ctext class=\"note\" x=\"572\" y=\"52\">да\u003c/text>\n        \u003ctext class=\"note\" x=\"548\" y=\"180\">нет\u003c/text>\n\n        \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"110\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"110\" y=\"90\" text-anchor=\"middle\">задача\u003c/text>\u003c/g>\n        \u003cg class=\"gate\" data-id=\"g1\">\u003cpath class=\"shape\" d=\"M200 38L222 60L200 82L178 60Z\"/>\u003ctext class=\"note\" x=\"200\" y=\"28\" text-anchor=\"middle\">Останется в сервисе?\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"eq\">\u003ccircle class=\"shape\" cx=\"200\" cy=\"128\" r=\"12\"/>\u003ctext class=\"note\" x=\"220\" y=\"132\">быстрый режим\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"sp\">\u003crect class=\"shape\" x=\"250\" y=\"37\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"315\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет\u003c/text>\u003ctext x=\"315\" y=\"70\" text-anchor=\"middle\" dominant-baseline=\"central\">спецификацию\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"tm\">\u003crect class=\"shape\" x=\"360\" y=\"170\" width=\"120\" height=\"46\" rx=\"8\"/>\u003ctext x=\"420\" y=\"193\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет код\u003c/text>\u003c/g>\n        \u003cg class=\"gate\" data-id=\"g2\">\u003cpath class=\"shape\" d=\"M540 38L562 60L540 82L518 60Z\"/>\u003ctext class=\"note\" x=\"540\" y=\"28\" text-anchor=\"middle\">Как в спецификации?\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"610\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"610\" y=\"90\" text-anchor=\"middle\">можно принять\u003c/text>\u003c/g>\n      \u003c/svg>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli data-at=\"s\">Задача из урока 2.3: клиент до записи видит, что слот занят.\u003c/li>\n      \u003cli data-at=\"g1\" data-go=\"f0\">Надпись «Занят» останется в сервисе — это управляемый режим из урока 2.1. Для черновика, который потом выбросят, хватило бы быстрого режима.\u003c/li>\n      \u003cli data-at=\"sp\" data-go=\"fy1\">Спецификацию пишут до кода. У тебя цель, сценарий и критерий приёмки уже есть в пакете из урока 2.3, их осталось положить в репозиторий.\u003c/li>\n      \u003cli data-at=\"tm\" data-go=\"f1\">Агент пишет код по спецификации. У тебя коммит уже пришёл.\u003c/li>\n      \u003cli data-at=\"g2\" data-go=\"f2\">Когда спецификация лежит в репозитории, по ней проверяют коммит: слот 14:00 занят клиентом 311, клиент 548 открывает расписание. Если у 14:00 нет «Занят», код возвращают агенту.\u003c/li>\n      \u003cli data-at=\"e\" data-go=\"fy\">Если у 14:00 стоит «Занят», поведение совпадает со спецификацией и результат можно принять.\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Результат, который останется в сервисе, принимают по спецификации, записанной до кода.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>По diff не видно, о чём договорились\u003c/h2>\n    \u003cp>В коммите агента есть строки, которые ставят слоту надпись «Занят». Увидит ли её клиент 548 в расписании и этого ли ждала команда, по diff не понять.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare pair\">\n        \u003cdiv class=\"was\" data-label=\"Diff: один из трёх файлов\">\u003cpre>schedule.js\n+ if (slot.clientId) {\n+   slot.label = \"Занят\";\n+ }\u003c/pre>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Сценарий из пакета\">\u003cp>Слот 14:00 занят клиентом 311. Клиент 548 открывает расписание. Ожидаем: у 14:00 стоит «Занят».\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>Diff показывает, что изменили, а сценарий — что должно получиться.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Сценарий остался в пакете, а пакет — сообщение агенту в чате: его видишь только ты. Для приёмки нужна спецификация — по каким признакам команда примет результат. В уроке 2.3 это была одна строка пакета, критерий приёмки. Цель, сценарий и критерий кладут в репозиторий рядом с кодом: там их читают вся команда, ревьюер и агент.\u003c/p>\n    \u003cp>Подход «сначала спецификация, потом код» по-английски называют spec-driven development (SDD).\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>В спецификации пять частей\u003c/h2>\n    \u003cp>В пакете уже есть цель, сценарий и критерий приёмки. Чего не хватает ревьюеру, чтобы проверить коммит?\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"layers wide\">\n        \u003cdiv class=\"layer\" data-step=\"1\">\u003cb>Цель\u003c/b>\u003cspan>клиент до записи видит, что слот занят\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer\" data-step=\"2\">\u003cb>Границы\u003c/b>\u003cspan>меняем расписание, отмену и напоминания не трогаем\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer\" data-step=\"3\">\u003cb>Сценарий\u003c/b>\u003cspan>дано слот 14:00 занят; когда клиент 548 открывает расписание; тогда у 14:00 «Занят»\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer\" data-step=\"4\">\u003cb>Критерий приёмки\u003c/b>\u003cspan>у занятого слота клиент видит «Занят»\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer\" data-step=\"5\">\u003cb>Условие готовности\u003c/b>\u003cspan>поведение совпадает со спецификацией, сценарий запускается в конвейере CI/CD, изменение готово к ревью\u003c/span>\u003c/div>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli>Цель отвечает, какой результат нужен: что увидит клиент.\u003c/li>\n        \u003cli>Границы отвечают, какую часть сервиса меняем и что в задачу не входит: вместе с целью они очерчивают одну задачу. Ограничения из пакета — другое: правила работы агента.\u003c/li>\n        \u003cli>Сценарий отвечает, что наблюдать при приёмке. По цели и границам этого не видно: они слишком общие.\u003c/li>\n        \u003cli>Критерий приёмки — про поведение этой задачи: у занятого слота клиент видит «Занят». Сценарий показывает, как это проверить на одном слоте.\u003c/li>\n        \u003cli>Условие готовности отвечает, закончена ли работа над изменением: сценарий запускается в CI/CD — конвейере, который сам собирает код и запускает тесты. Эта строка одна для всех задач команды, в спецификации каждой задачи она та же.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Границы и условие готовности ты добавил, остальные строки взял из пакета.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>В пакете сценарий шёл одним абзацем, а результат стоял после слова «Ожидаем». В спецификации сценарий делят на три части: дано, когда, тогда. Дано — с чего начинают: слот 14:00 занят. Когда — что делает клиент: клиент 548 открывает расписание. Тогда — что видно в результате: у 14:00 стоит «Занят».\u003c/p>\n    \u003cp>Длинный документ не нужен. Хватит коротких строк, если по ним видно три вещи: что меняется, где границы и как проверить результат.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Критерий приёмки — про эту задачу\u003c/h2>\n    \u003cp>Критерий приёмки и условие готовности похожи: обе строки будто говорят, что задача готова. Отвечают они на разные вопросы.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"table-wrap\">\n        \u003ctable>\n          \u003cthead>\n            \u003ctr>\u003cth>Строка\u003c/th>\u003cth>На какой вопрос отвечает\u003c/th>\u003cth>Пример\u003c/th>\u003c/tr>\n          \u003c/thead>\n          \u003ctbody>\n            \u003ctr>\u003ctd>Критерий приёмки\u003c/td>\u003ctd>Какое поведение у этой задачи\u003c/td>\u003ctd>У занятого слота клиент видит «Занят»\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Условие готовности\u003c/td>\u003ctd>Когда любое изменение закончено\u003c/td>\u003ctd>Сценарий запускается в CI/CD, изменение готово к ревью\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003cfigcaption>Критерий приёмки отвечает, правильно ли работает надпись, а условие готовности — закончена ли работа.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Условие готовности\u003c/b> — правило, общее для всех задач: когда изменение закончено. По-английски Definition of Done.\u003c/aside>\n    \u003cp>Критерий приёмки конкретный, наблюдаемый и проверяемый: у занятого слота клиент либо видит «Занят», либо нет. Какой должна быть надпись, условие готовности не говорит. Оно требует общего для всех задач: совпадения со спецификацией, прогона сценария в CI/CD и готовности к ревью.\u003c/p>\n    \u003cp>Ответ на вопрос из начала урока: рядом с кодом должна лежать спецификация. Сейчас ты берёшь из пакета цель, сценарий и критерий приёмки, добавляешь границы и условие готовности команды. Эту спецификацию ты кладёшь в репозиторий и по ней проверяешь коммит. В следующей задаче спецификация ляжет в репозиторий до кода.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Коммит агента ты принимаешь по спецификации из репозитория, потому что diff не говорит, какое поведение ждёт команда.\u003c/li>\n      \u003cli>Сценарий ты пишешь в три части: дано — исходное состояние, когда — действие, тогда — что видно.\u003c/li>\n      \u003cli>Поведение этой задачи ты пишешь в критерий приёмки, а когда закончено любое изменение — в условие готовности.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Новая задача: клиент отменяет запись, и слот снова свободен в расписании. Какой сценарий подходит?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Дано: клиент 311 записан на 10:00. Когда: запускаем тесты. Тогда: все тесты прошли.\u003c/button>\u003cp class=\"why\">Здесь проверяют код, а не то, что увидит клиент в расписании.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Дано: клиент 311 записан на 10:00. Когда: он отменяет запись. Тогда: 10:00 свободен.\u003c/button>\u003cp class=\"why\">Есть исходное состояние, действие клиента и результат, который видно в расписании.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Дано: 311 отменяет запись на 10:00. Когда: слот свободен. Тогда: изменение готово к ревью.\u003c/button>\u003cp class=\"why\">Действие стоит на месте исходного состояния, а в «тогда» — условие готовности.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">В спецификации задачи про отмену две строки: «После отмены слот снова свободен» и «Поведение совпадает со спецификацией, сценарий запускается в CI/CD, изменение готово к ревью». Что это за строки?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Обе — критерии приёмки задачи про отмену.\u003c/button>\u003cp class=\"why\">Вторая строка ничего не говорит о поведении отмены, она общая для всех задач.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Первая — условие готовности, вторая — критерий приёмки.\u003c/button>\u003cp class=\"why\">Наоборот: поведение отмены описывает первая строка.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Первая — критерий приёмки, вторая — условие готовности.\u003c/button>\u003cp class=\"why\">Первая описывает поведение этой задачи, вторая — когда закончено любое изменение.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Команда добавляет в расписание фильтр по услуге. Какая строка спецификации — границы изменения?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Только страница расписания, запись на слот остаётся как есть.\u003c/button>\u003cp class=\"why\">Строка говорит, в какой части сервиса меняется поведение и что в задачу не входит.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Без новых зависимостей, формат ответа сервиса не меняем.\u003c/button>\u003cp class=\"why\">Это ограничения — правила работы для агента, а не часть сервиса, где меняется поведение.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Клиент видит в расписании только слоты выбранной услуги.\u003c/button>\u003cp class=\"why\">Это цель: какой результат нужен клиенту.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"d\">\u003cbutton type=\"button\">Сценарий запускается в CI/CD, изменение готово к ревью.\u003c/button>\u003cp class=\"why\">Это условие готовности, оно одно для всех задач.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Агент за полчаса может сделать черновик фильтра, чтобы показать идею на встрече. Когда задаче нужна спецификация?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Перед черновиком для встречи: агент сделает его по спецификации.\u003c/button>\u003cp class=\"why\">Для черновика, который проверяет идею, хватает быстрого режима.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Когда фильтр решат оставить, до кода для сервиса.\u003c/button>\u003cp class=\"why\">Результат, который останется в сервисе, принимают по спецификации, написанной до кода.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Когда агент закончит код и все тесты пройдут.\u003c/button>\u003cp class=\"why\">Спецификацию пишут до кода: по ней потом сверяют результат.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"3-2":{"key":"3-2","title":"3.2. Мастер системы и дельта изменения — AI-driven PDLC","page":"lesson","id":"3-2","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 3 · Урок 3.2\u003c/p>\n    \u003ch1>Мастер системы и дельта изменения\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> разделить спецификацию на мастер и дельту — что работает сейчас и что меняет задача — и сказать, что перенести в мастер после выпуска.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Ты с агентом делаешь задачу для сервиса онлайн-записи: у занятого слота в расписании клиент видит «Занят». В пятницу вы с агентом решили в чате: отказ «Слот уже занят» при записи на занятый слот остаётся.\u003c/p>\n    \u003cp>В понедельник задачу продолжает коллега, а новая сессия с агентом пятничный чат не помнит. В спецификации задачи в репозитории про отказ ни слова. Агент предлагает убрать проверку при записи: надпись ведь и так видна. Как записать, что в задаче трогать нельзя?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003csvg viewBox=\"0 0 680 196\" role=\"img\">\n        \u003ctitle>Процесс задачи «Занят» в два ряда. Начало — задача. Ты пишешь, как сервис работает сейчас, потом что меняем. Агент пишет код. Ты принимаешь результат по сценарию. Команда выпускает изменение. Ты переносишь решение в мастер. Конец — новый мастер.\u003c/title>\n        \u003cdefs>\u003cmarker id=\"tip-delta\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n        \u003cpath class=\"flow\" data-id=\"f1\" d=\"M40 50H70\" marker-end=\"url(#tip-delta)\"/>\n        \u003cpath class=\"flow\" data-id=\"f2\" d=\"M200 50H230\" marker-end=\"url(#tip-delta)\"/>\n        \u003cpath class=\"flow\" data-id=\"f3\" d=\"M360 50H390\" marker-end=\"url(#tip-delta)\"/>\n        \u003cpath class=\"flow\" data-id=\"f4\" d=\"M520 50H605V127\" marker-end=\"url(#tip-delta)\"/>\n        \u003cpath class=\"flow\" data-id=\"f5\" d=\"M540 150H510\" marker-end=\"url(#tip-delta)\"/>\n        \u003cpath class=\"flow\" data-id=\"f6\" d=\"M380 150H350\" marker-end=\"url(#tip-delta)\"/>\n        \u003cpath class=\"flow\" data-id=\"f7\" d=\"M220 150H152\" marker-end=\"url(#tip-delta)\"/>\n\n        \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"28\" cy=\"50\" r=\"12\"/>\u003ctext class=\"note\" x=\"28\" y=\"80\" text-anchor=\"middle\">задача\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"t1\">\u003crect class=\"shape\" x=\"70\" y=\"27\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"135\" y=\"40\" text-anchor=\"middle\" dominant-baseline=\"central\">Ты пишешь\u003c/text>\u003ctext x=\"135\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">как сейчас\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"t2\">\u003crect class=\"shape\" x=\"230\" y=\"27\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"295\" y=\"40\" text-anchor=\"middle\" dominant-baseline=\"central\">Ты пишешь\u003c/text>\u003ctext x=\"295\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">что меняем\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"t3\">\u003crect class=\"shape\" x=\"390\" y=\"27\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"455\" y=\"40\" text-anchor=\"middle\" dominant-baseline=\"central\">Агент\u003c/text>\u003ctext x=\"455\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">пишет код\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"t4\">\u003crect class=\"shape\" x=\"540\" y=\"127\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"605\" y=\"140\" text-anchor=\"middle\" dominant-baseline=\"central\">Ты принимаешь\u003c/text>\u003ctext x=\"605\" y=\"160\" text-anchor=\"middle\" dominant-baseline=\"central\">по сценарию\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"t5\">\u003crect class=\"shape\" x=\"380\" y=\"127\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"445\" y=\"140\" text-anchor=\"middle\" dominant-baseline=\"central\">Команда\u003c/text>\u003ctext x=\"445\" y=\"160\" text-anchor=\"middle\" dominant-baseline=\"central\">выпускает\u003c/text>\u003c/g>\n        \u003cg class=\"task\" data-id=\"t6\">\u003crect class=\"shape\" x=\"220\" y=\"127\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"285\" y=\"140\" text-anchor=\"middle\" dominant-baseline=\"central\">Ты переносишь\u003c/text>\u003ctext x=\"285\" y=\"160\" text-anchor=\"middle\" dominant-baseline=\"central\">в мастер\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"140\" cy=\"150\" r=\"12\"/>\u003ctext class=\"note\" x=\"140\" y=\"180\" text-anchor=\"middle\">новый мастер\u003c/text>\u003c/g>\n      \u003c/svg>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli data-at=\"t1\" data-go=\"f1\">Сначала ты пишешь, как сервис работает сейчас в пределах задачи. Эта часть спецификации — мастер.\n        \u003cpre>Запись на занятый слот получает отказ «Слот уже занят».\u003c/pre>\u003c/li>\n      \u003cli data-at=\"t2\" data-go=\"f2\">Потом ты пишешь, что задача меняет по сравнению с мастером. Эта часть — дельта.\n        \u003cpre>У занятого слота в расписании стоит «Занят».\u003c/pre>\u003c/li>\n      \u003cli data-at=\"t3\" data-go=\"f3\">Агент пишет код по дельте и в описании коммита ссылается на неё: так видно, какое изменение делает код.\u003c/li>\n      \u003cli data-at=\"t4\" data-go=\"f4\">Код ты примешь по сценарию: у занятого слота стоит «Занят», а запись на него, как в мастере, получает отказ.\u003c/li>\n      \u003cli data-at=\"t5\" data-go=\"f5\">Потом команда выпустит изменение, и клиенты увидят надпись в расписании.\u003c/li>\n      \u003cli data-at=\"t6\" data-go=\"f6\">После выпуска мастер перестанет совпадать с сервисом, поэтому ты перенесёшь в него решение из дельты.\u003c/li>\n      \u003cli data-at=\"e\" data-go=\"f7\">Мастер будет описывать сервис с надписью «Занят».\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Пока изменение не выпустили, оно описано в дельте, а после выпуска принятое решение из дельты переносят в мастер.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>Агент достраивает то, что не записано\u003c/h2>\n    \u003cp>В понедельник агент видит запрос коллеги и спецификацию задачи. Чего в них нет, агент достраивает сам. Про отказ при записи там ни слова, вот он и решил, что проверка лишняя. Ошибки агента часто там, где никто не записал, что трогать нельзя.\u003c/p>\n    \u003cp>Спецификация из урока 3.1 говорит, что меняет задача. Что сервис делает сейчас и что надо сохранить, в ней нет. Эти сведения пишут отдельно.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare pair\">\n        \u003cdiv class=\"was\" data-label=\"Мастер: как сейчас\">\u003cp>В расписании все слоты выглядят одинаково.\u003c/p>\u003cp>Запись на занятый слот получает отказ «Слот уже занят».\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Дельта: что меняем\">\u003cp>У занятого слота в расписании стоит «Занят».\u003c/p>\u003cp>Не трогаем: отмену и напоминания.\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>Мастер говорит, как сервис работает сейчас и что трогать нельзя, дельта — что меняем.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Мастер\u003c/b> — часть спецификации: как сервис работает сейчас. Весь сервис в нём не описывают, только то, что нужно задаче.\u003c/aside>\n    \u003caside class=\"term\">\u003cb>Дельта\u003c/b> — часть спецификации: что меняет одна задача по сравнению с мастером.\u003c/aside>\n    \u003cp>В дельте команда очертила границу задачи: меняем расписание, а отмена и напоминания работают как раньше.\u003c/p>\n    \u003cp>Если мастер и дельту смешать, по спецификации не понять, что уже работает, а что только появится. Описывать пришлось бы весь сервис заново, и в следующей задаче не на что опереться.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Решение из чата не доживает до понедельника\u003c/h2>\n    \u003cp>Почему пятничное решение нельзя было оставить в чате? У переписки с агентом четыре слабых места, и в понедельник проявились все.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Слабое место\u003c/th>\u003cth>В переписке с агентом\u003c/th>\u003cth>В репозитории\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr data-step=\"1\">\u003ctd>Решение только в чате\u003c/td>\u003ctd data-label=\"В переписке с агентом\">решение среди сообщений одной сессии\u003c/td>\u003ctd data-label=\"В репозитории\">один документ для всей команды\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"2\">\u003ctd>Новая сессия не помнит\u003c/td>\u003ctd data-label=\"В переписке с агентом\">новая сессия не видит прошлый чат\u003c/td>\u003ctd data-label=\"В репозитории\">документ не зависит от сессии\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"3\">\u003ctd>Агент отвечает иначе\u003c/td>\u003ctd data-label=\"В переписке с агентом\">похожий запрос может дать другой код\u003c/td>\u003ctd data-label=\"В репозитории\">запрос опирается на записанное решение\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"4\">\u003ctd>Коллега не в курсе\u003c/td>\u003ctd data-label=\"В переписке с агентом\">чат часто видит только его участник\u003c/td>\u003ctd data-label=\"В репозитории\">следующий человек принимает по тому же документу\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli>Решение про отказ лежит среди пятничных сообщений. В мастере его прочитает вся команда.\u003c/li>\n        \u003cli>Новая сессия пятничный чат не видит, а мастер в репозитории читает.\u003c/li>\n        \u003cli>В пятницу агент оставил проверку, а в понедельник предлагает её убрать. С мастером он оба раза опирался бы на одно решение.\u003c/li>\n        \u003cli>Коллега пятничный чат не видел, но по мастеру знает, что отказ остаётся.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Мастер и дельту хранят в репозитории рядом с кодом: там их прочитает и новая сессия, и коллега.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Ответ на вопрос из начала урока: как сервис работает сейчас, пишут в мастер. Отказ при записи там есть, а дельта его не меняет, значит, трогать его нельзя. В понедельник агент прочитал бы в репозитории, что отказ при записи остаётся.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>В мастер берут только нужное задаче\u003c/h2>\n    \u003cp>Отказ при записи попал в мастер. Что ещё туда брать? Старые описания у сервиса записи уже есть: про запись, отмену, напоминания и расписание. Для задачи «Занят» нужное есть только в двух: в записи — правило отказа, в расписании — как сейчас выглядят слоты. Весь сервис заново не описывают.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"layers\">\n        \u003cdiv class=\"layer key\">\u003cb>Запись\u003c/b>\u003cspan>в мастер: отказ при записи надо сохранить\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer\">\u003cb>Отмена\u003c/b>\u003cspan>не берём: надпись делают и принимают без неё\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer\">\u003cb>Напоминания\u003c/b>\u003cspan>не берём: надпись делают и принимают без них\u003c/span>\u003c/div>\n        \u003cdiv class=\"layer key\">\u003cb>Расписание\u003c/b>\u003cspan>в мастер: здесь появится надпись «Занят»\u003c/span>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>В мастер и в контекст агента берут только то, без чего задачу не сделать и не принять.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Мастер для надписи готов. Но что с ним станет, когда надпись выпустят?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>После выпуска решение дельты переносят в мастер\u003c/h2>\n    \u003cp>Надпись «Занят» ещё не выпустили. Когда выпустят, мастер устареет: по нему все слоты в расписании выглядят одинаково. Поэтому после выпуска мастер обновляют по дельте.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Мастер сейчас\">\u003cp>В расписании все слоты выглядят одинаково.\u003c/p>\u003cp>Запись на занятый слот получает отказ.\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Мастер после выпуска\">\u003cp>У занятого слота в расписании стоит «Занят».\u003c/p>\u003cp>Запись на занятый слот по-прежнему получает отказ.\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>В следующей задаче надпись «Занят» уже будет в мастере, а новое изменение опишут в своей дельте.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>В мастер переносят только принятое поведение сервиса. Строку «не трогаем отмену и напоминания» не берут: она про задачу, а не про сервис.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Отказ «Слот уже занят» ты пишешь в мастер, и агент его не трогает: дельта его не меняет.\u003c/li>\n      \u003cli>Мастер и дельту ты кладёшь в репозиторий, и в понедельник коллега продолжает задачу без пятничного чата.\u003c/li>\n      \u003cli>После выпуска надписи ты переносишь в мастер принятое поведение, а строку «не трогаем» из дельты не переносишь.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Сейчас клиент может отменить запись в любое время, а задача — запретить отмену в последний час до визита. Как разделить спецификацию задачи?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Мастер: в последний час до визита отменить нельзя. Дельта: отмена в любое время.\u003c/button>\u003cp class=\"why\">Здесь наоборот: в мастере то, что работает сейчас, а запрет только появится.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Мастер: отмена в любое время. Дельта: в последний час до визита отменить нельзя.\u003c/button>\u003cp class=\"why\">Отмена в любое время — поведение сейчас, а запрет — то, что меняет задача.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Мастер: описание всего сервиса записи. Дельта: в последний час до визита отменить нельзя.\u003c/button>\u003cp class=\"why\">Мастер описывает сервис в пределах задачи, а не целиком.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Новая задача: в напоминании о визите клиент видит адрес. Какое старое описание взять в мастер?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Все четыре: запись, отмену, напоминания и расписание.\u003c/button>\u003cp class=\"why\">Без записи, отмены и расписания адрес в напоминании можно сделать и принять, а в мастер берут только то, без чего задачу не сделать и не принять.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Никакое: мастер пишут только после выпуска.\u003c/button>\u003cp class=\"why\">Мастер нужен до работы: по нему агент видит, что сохранить.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Напоминания: что клиент получает в них сейчас.\u003c/button>\u003cp class=\"why\">Задача меняет напоминание, поэтому нужно, как оно работает сейчас.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Вчера ты договорился с агентом присылать напоминание за сутки до визита, а сегодня в новом чате он снова спрашивает, когда его присылать. Какое слабое место переписки проявилось?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Новая сессия не помнит: вчерашний разговор агенту недоступен.\u003c/button>\u003cp class=\"why\">Новая сессия не знает, о чём договорились в прошлой.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Коллега не в курсе: чат часто видит только его участник.\u003c/button>\u003cp class=\"why\">Чат вёл ты сам, передавать решение некому.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Агент отвечает иначе: похожий запрос дал другой код.\u003c/button>\u003cp class=\"why\">Кода ещё нет: агент пока только спрашивает.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Запрет отмены в последний час до визита выпустили, а в дельте есть это решение и строка «напоминания не трогаем». Что ты переносишь в мастер?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Переношу в мастер решение и строку «напоминания не трогаем»: так видна вся история задачи.\u003c/button>\u003cp class=\"why\">Эта строка говорит о работе над задачей, а не о том, как ведёт себя сервис.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Переношу в мастер только решение: в последний час до визита отменить нельзя.\u003c/button>\u003cp class=\"why\">Запрет отмены уже действует, его переносят в мастер. Строка «напоминания не трогаем» остаётся в дельте: она про работу над задачей.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Ничего не переношу: мастер описывает сервис таким, каким он был до задачи.\u003c/button>\u003cp class=\"why\">После выпуска мастер описывает новое поведение, иначе следующая задача начнёт со старого.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"3-3":{"key":"3-3","title":"3.3. Дельта одного изменения до выпуска — AI-driven PDLC","page":"lesson","id":"3-3","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 3 · Урок 3.3\u003c/p>\n    \u003ch1>Дельта одного изменения до выпуска\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> решить, что из найденного по ходу работы добавить в дельту, что отдать в бэклог и что записать в знания о продукте.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Ты в команде сервиса онлайн-записи и смотришь коммиты на ревью. Коллега доводит до выпуска надпись «Занят»: клиент до записи видит, что слот занят.\u003c/p>\n    \u003cp>По ходу агент заметил две вещи: в его коде надпись не снималась после отмены записи, а прошедшие слоты выглядят свободными. Обе он поправил в том же коммите, а дельту не тронул. Ещё агент спросил, показывать ли у занятого слота имя клиента и как помечать слот, который закрыл администратор. Что из этого входило в задачу?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003csvg viewBox=\"0 0 680 212\" role=\"img\">\n        \u003ctitle>Куда записать находку. Начало — находка или вопрос агента. Ромб «Общее правило продукта?»: да — знания о продукте. Нет — ромб «Входит в задачу?»: да — дельта, нет — бэклог и блок «Что не делаем».\u003c/title>\n        \u003cdefs>\u003cmarker id=\"tip-find\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n\n        \u003ctext class=\"lane\" x=\"20\" y=\"22\">Ты\u003c/text>\n\n        \u003cpath class=\"flow\" data-id=\"f0\" d=\"M92 60H198\" marker-end=\"url(#tip-find)\"/>\n        \u003cpath class=\"flow\" data-id=\"fn1\" d=\"M242 60H398\" marker-end=\"url(#tip-find)\"/>\n        \u003cpath class=\"flow\" data-id=\"fy1\" d=\"M220 82V148\" marker-end=\"url(#tip-find)\"/>\n        \u003cpath class=\"flow\" data-id=\"fy2\" d=\"M442 60H588\" marker-end=\"url(#tip-find)\"/>\n        \u003cpath class=\"flow\" data-id=\"fn2\" d=\"M420 82V148\" marker-end=\"url(#tip-find)\"/>\n        \u003ctext class=\"note\" x=\"252\" y=\"52\">нет\u003c/text>\n        \u003ctext class=\"note\" x=\"228\" y=\"120\">да\u003c/text>\n        \u003ctext class=\"note\" x=\"452\" y=\"52\">да\u003c/text>\n        \u003ctext class=\"note\" x=\"428\" y=\"120\">нет\u003c/text>\n\n        \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"80\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"80\" y=\"90\" text-anchor=\"middle\">находка или вопрос\u003c/text>\u003c/g>\n        \u003cg class=\"gate\" data-id=\"g1\">\u003cpath class=\"shape\" d=\"M220 38L242 60L220 82L198 60Z\"/>\u003ctext class=\"note\" x=\"220\" y=\"26\" text-anchor=\"middle\">Общее правило продукта?\u003c/text>\u003c/g>\n        \u003cg class=\"gate\" data-id=\"g2\">\u003cpath class=\"shape\" d=\"M420 38L442 60L420 82L398 60Z\"/>\u003ctext class=\"note\" x=\"420\" y=\"26\" text-anchor=\"middle\">Входит в задачу?\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"ed\">\u003ccircle class=\"shape\" cx=\"600\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"600\" y=\"90\" text-anchor=\"middle\">дельта\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"ek\">\u003ccircle class=\"shape\" cx=\"220\" cy=\"160\" r=\"12\"/>\u003ctext class=\"note\" x=\"220\" y=\"192\" text-anchor=\"middle\">знания о продукте\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"eb\">\u003ccircle class=\"shape\" cx=\"420\" cy=\"160\" r=\"12\"/>\u003ctext class=\"note\" x=\"420\" y=\"188\" text-anchor=\"middle\">бэклог\u003c/text>\u003ctext class=\"note\" x=\"420\" y=\"204\" text-anchor=\"middle\">и «не делаем»\u003c/text>\u003c/g>\n      \u003c/svg>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli data-at=\"s\">Агент делает надпись «Занят» и по ходу находит новое. Каждую находку ты на ревью проверяешь двумя вопросами.\u003c/li>\n      \u003cli data-at=\"ed\" data-go=\"f0 g1 fn1 g2 fy2\">В коде агента надпись не снималась после отмены. После отмены слот свободен, и надписи на нём быть не должно. Это часть задачи «Занят», поэтому ты просишь коллегу дописать это в дельту.\u003c/li>\n      \u003cli data-at=\"eb\" data-go=\"f0 g1 fn1 g2 fn2\">Прошедшие слоты выглядят свободными. Это другое поведение расписания, поэтому правку убирают из коммита и заводят задачу в бэклоге. В дельте пишут: прошедшие слоты задача не трогает.\u003c/li>\n      \u003cli data-at=\"ek\" data-go=\"f0 g1 fy1\">На вопрос агента про имя клиента команда ответила общим правилом продукта: клиент не видит, кто записан на чужой слот. Такие правила хранят в знаниях о продукте, рядом со спецификацией.\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Два вопроса решают, куда записать находку: в дельту, в бэклог или в знания о продукте.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>Код и дельта проходят ревью вместе\u003c/h2>\n    \u003cp>На ревью ты сверяешь код с дельтой. Мастер из урока 3.2 описывает, как сервис работает сейчас, а дельта — что меняет задача. Здесь дельта обещает одну надпись у занятого слота, а коммит меняет ещё две вещи. По коммиту не понять, какие правки договорённые, а какие агент добавил сам.\u003c/p>\n    \u003cp>Код по ходу работы может показать детали, которых не было в первой формулировке. Правишь только код — и к ревью дельта говорит одно, а коммит делает другое. Поэтому до выпуска дельту правят в той же работе, что и код, и на ревью смотрят их вместе.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Коммит агента\">\n          \u003cp>Код: надпись «Занят» у занятого слота.\u003c/p>\n          \u003cp>Код: после отмены надпись снимается.\u003c/p>\n          \u003cp>Код: \u003cmark>прошедшие слоты не выглядят свободными\u003c/mark>.\u003c/p>\n          \u003cp>Дельта: \u003cmark>без изменений\u003c/mark>.\u003c/p>\n        \u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Коммит после ревью\">\n          \u003cp>Код: надпись «Занят» у занятого слота.\u003c/p>\n          \u003cp>Код: после отмены надпись снимается.\u003c/p>\n          \u003cp>Дельта: \u003cb>после отмены надпись снимается\u003c/b>.\u003c/p>\n          \u003cp>Дельта: \u003cb>прошедшие слоты в задачу не входят\u003c/b>.\u003c/p>\n        \u003c/div>\n      \u003c/div>\n      \u003cfigcaption>После ревью коммит и дельта говорят одно и то же.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Только куда в дельте писать такие правки, если в ней всего две строки?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>До выпуска дельту ведут шестью блоками\u003c/h2>\n    \u003cp>Пока изменение не выпущено, дельту из двух строк разворачивают в шесть коротких блоков. Это та же дельта, только подробнее.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Блок\u003c/th>\u003cth>Дельта задачи «Занят»\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr data-step=\"1\">\u003ctd>Цель\u003c/td>\u003ctd>клиент до записи видит, что слот занят\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"2\">\u003ctd>Контекст\u003c/td>\u003ctd>мастер: запись, расписание, отмена; знания о продукте\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"3\">\u003ctd>Что делаем\u003c/td>\u003ctd>надпись «Занят»; после отмены надпись снимается\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"4\">\u003ctd>Что не делаем\u003c/td>\u003ctd>прошедшие слоты; запись, отмена, напоминания — как сейчас\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"5\">\u003ctd>Критерии приёмки\u003c/td>\u003ctd>у занятого слота «Занят»; после отмены надписи нет\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"6\">\u003ctd>Открытые вопросы\u003c/td>\u003ctd>как помечать слот, который закрыл администратор?\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli>Цель — какой результат нужен и зачем. Слова можно уточнять по ходу работы, но причина задачи остаётся той же.\u003c/li>\n        \u003cli>Контекст — что агенту прочитать до работы. Здесь ссылки на готовые тексты, сами тексты в дельту не копируют.\u003c/li>\n        \u003cli>Что делаем — какое поведение и в какой части сервиса меняется. Сюда коллега дописал: после отмены надпись снимается. Раз задача теперь касается отмены, в мастер подняли и описание отмены, как в уроке 3.2.\u003c/li>\n        \u003cli>Что не делаем — граница задачи: что в неё не входит. Сюда попали прошедшие слоты. Что делаем и что не делаем — это границы из урока 3.1, только подробнее.\u003c/li>\n        \u003cli>Критерии приёмки — наблюдаемый результат задачи. Здесь это надпись у занятого слота и её исчезновение после отмены.\u003c/li>\n        \u003cli>Открытые вопросы — на что команда ещё не ответила. Пока ответа нет, агент эту часть не делает и не решает сам. Второй вопрос агента команда пока не решила.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>В шести блоках видно, что задача меняет, где её граница и что ещё не решено.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Условие готовности из урока 3.1 седьмым блоком не пишут: оно общее для всех задач и отвечает на другой вопрос. Оно говорит, закончено ли изменение.\u003c/p>\n    \u003cp>Такую дельту ведут в инструментах, например в OpenSpec. Он рассчитан на одно изменение в продукте, который уже работает, и весь продукт сначала описывать не нужно. Дельта хранится в репозитории проекта и не привязана к одной модели, поэтому работу можно продолжить с другим агентом.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>«Все тесты прошли» — не критерий приёмки\u003c/h2>\n    \u003cp>Осталось описание коммита. Агент пишет: «все тесты прошли» — и считает задачу принятой. Строка говорит, что прогон закончился без ошибок, но какое поведение проверили, из неё не видно.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Что сообщил агент\">\u003cp>\u003cmark>Все тесты прошли.\u003c/mark>\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Что проверяешь по критериям\">\u003cp>Слот занят: у него стоит «Занят». После отмены записи у того же слота надписи нет.\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>Решаешь о приёмке ты: проверь один слот дважды — пока он занят и после отмены записи.\u003c/figcaption>\n    \u003c/figure>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Общее правило — в знания о продукте\u003c/h2>\n    \u003cp>Ответ команды про имя клиента — общее правило продукта. Оно нужно не только надписи, но и другим задачам про расписание и запись. Поэтому в дельту его не кладут.\u003c/p>\n    \u003caside class=\"example\" data-label=\"Знания о продукте\">\n      \u003cpre>Назначение:   клиенты сами записываются на свободные слоты\nСловарь:      слот — время, на которое клиент может записаться\nПравила:      \u003cb>клиент не видит, кто записан на чужой слот\u003c/b>\u003c/pre>\n    \u003c/aside>\n    \u003caside class=\"term\">\u003cb>Знания о продукте\u003c/b> — назначение продукта, словарь терминов и общие правила. Лежат в репозитории рядом со спецификацией.\u003c/aside>\n    \u003cp>Дельта ссылается на эти знания в блоке «Контекст». Так в ней остаётся только эта задача. Если складывать в дельту знания о продукте и соседние задачи, она разрастается и граница задачи теряется.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>В мастер уходит только принятое решение\u003c/h2>\n    \u003cp>Когда задачу «Занят» выпустят, решение из дельты перенесут в мастер, как в уроке 3.2. А что будет с остальными блоками?\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Блок\u003c/th>\u003cth>Что в нём\u003c/th>\u003cth>Куда после выпуска\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr data-step=\"1\">\u003ctd>Что делаем\u003c/td>\u003ctd data-label=\"Что в нём\">надпись «Занят»; после отмены снимается\u003c/td>\u003ctd data-label=\"Куда после выпуска\">в мастер\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"2\">\u003ctd>Что не делаем\u003c/td>\u003ctd data-label=\"Что в нём\">прошедшие слоты\u003c/td>\u003ctd data-label=\"Куда после выпуска\">остаётся в дельте\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"3\">\u003ctd>Открытые вопросы\u003c/td>\u003ctd data-label=\"Что в нём\">слот, который закрыл администратор\u003c/td>\u003ctd data-label=\"Куда после выпуска\">остаётся в дельте до ответа\u003c/td>\u003c/tr>\n            \u003ctr data-step=\"4\">\u003ctd>Контекст\u003c/td>\u003ctd data-label=\"Что в нём\">ссылка на знания о продукте\u003c/td>\u003ctd data-label=\"Куда после выпуска\">остаётся в дельте\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli>Принятое поведение уходит в мастер. Мастер станет таким:\n          \u003cpre>У занятого слота стоит «Занят», после отмены надпись снимается.\nЗапись на занятый слот по-прежнему получает отказ «Слот уже занят».\u003c/pre>\u003c/li>\n        \u003cli>Граница задачи остаётся в дельте. Прошедшие слоты ждут своей задачи в бэклоге.\u003c/li>\n        \u003cli>Открытый вопрос в мастер не пишут: ответа ещё нет, это не решение.\u003c/li>\n        \u003cli>Ссылка остаётся в блоке «Контекст». Само правило про имя клиента хранится в знаниях о продукте, в мастер его не переносят.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Мастер получает только решение, а граница задачи и открытый вопрос остаются в дельте.\u003c/figcaption>\n    \u003c/figure>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Из находок в задачу входило только снятие надписи после отмены, а прошедшие слоты ушли в «Что не делаем» и бэклог.\u003c/li>\n      \u003cli>Если код меняет больше, чем написано в дельте, правку этой задачи дописывают в дельту до ревью.\u003c/li>\n      \u003cli>Общее правило команда кладёт в знания о продукте, а в мастер после выпуска переносят только принятое поведение.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Агент делает напоминание о визите и замечает: при отмене записи клиент не получает письма. Как поступить с этой находкой?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Агент уже знает решение: пусть поправит в том же коммите.\u003c/button>\u003cp class=\"why\">Письмо об отмене не входит в задачу про напоминания, поэтому в этот коммит его не берут, даже если решение ясно.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Дописать письмо об отмене в «что делаем» текущей дельты.\u003c/button>\u003cp class=\"why\">Письмо об отмене — другое поведение, задача про напоминания его не меняет.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Отметить в «что не делаем» и отдать отдельной задачей в бэклог.\u003c/button>\u003cp class=\"why\">Находка вне границы задачи: её фиксируют как границу и ставят отдельной задачей.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"d\">\u003cbutton type=\"button\">Записать в знания о продукте как общее правило.\u003c/button>\u003cp class=\"why\">Это отдельная доработка отмены, а не правило для всех задач.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Задача: клиент может отменить запись не позже чем за час до визита, а в дельте критерий — «все тесты прошли». Чем его заменить?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">За час до визита отменить можно, за 59 минут — уже нет.\u003c/button>\u003cp class=\"why\">Это поведение на границе в один час: его видит клиент, и его можно проверить.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">После каждого коммита тесты отмены запускаются автоматически.\u003c/button>\u003cp class=\"why\">Это про прогон тестов, а какое поведение проверили, не сказано.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Код отмены прошёл ревью и готов к выпуску.\u003c/button>\u003cp class=\"why\">Это ближе к условию готовности: оно общее и о поведении задачи молчит.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"d\">\u003cbutton type=\"button\">Отмена записи работает правильно во всех случаях.\u003c/button>\u003cp class=\"why\">Не сказано, что именно увидит клиент, поэтому проверить нечем.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"d\">\n      \u003cp class=\"q-text\">Во время задачи про напоминания команда решила: никакие сообщения сервиса не уходят клиентам ночью, с 22 до 8 часов. Куда записать это правило?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">В блок «Что делаем» дельты про напоминания.\u003c/button>\u003cp class=\"why\">Правило нужно всем задачам, где сервис пишет клиенту.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">В мастер, чтобы правило видели все задачи.\u003c/button>\u003cp class=\"why\">В мастер переносят решение задачи после выпуска, а общие правила там не держат.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">В блок «Открытые вопросы» до выпуска.\u003c/button>\u003cp class=\"why\">Команда уже ответила, так что вопрос не открыт.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"d\">\u003cbutton type=\"button\">В знания о продукте, а дельта на них сошлётся.\u003c/button>\u003cp class=\"why\">Это общее правило продукта: его хранят отдельно от дельты.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Напоминание за день до визита выпустили, а в дельте остались принятое поведение, граница «напоминаем только письмом» и вопрос «напоминать ли в выходные». Что перенести в мастер?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Все шесть блоков дельты, чтобы мастер был полным.\u003c/button>\u003cp class=\"why\">Мастер описывает поведение сервиса, рабочие блоки дельты туда не копируют.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Только поведение: за день до визита клиент получает напоминание.\u003c/button>\u003cp class=\"why\">Это принятое решение, оно и становится частью мастера.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Поведение и вопрос про выходные, чтобы его не забыли.\u003c/button>\u003cp class=\"why\">На вопрос ещё не ответили, он остаётся в дельте.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"d\">\u003cbutton type=\"button\">Поведение и границу «напоминаем только письмом».\u003c/button>\u003cp class=\"why\">Граница описывает задачу, поэтому остаётся в дельте.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"}};
+  var CODE = "/* Логика каркаса: оглавление, навигация, прогресс, пошаговые схемы, тест. */\n(function () {\n  \"use strict\";\n\n  const C = window.COURSE;\n  if (!C) return;\n\n  const ROOT = \"#\";\n  const body = document.body;\n  const page = body.dataset.page || \"\";\n  const pageId = body.dataset.id || \"\";\n  const isStub = body.dataset.status === \"stub\";\n  const DONE_KEY = \"aipdlc.done\";\n  const THEME_KEY = \"aipdlc.theme\";\n  const WALK_KEY = \"aipdlc.walked\"; /* схемы, которые читатель прошёл по шагам */\n  const calm = !!window.matchMedia && window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n\n  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));\n  const esc = (s) => String(s).replace(/[&\u003c>\"]/g, (c) => ({ \"&\": \"&amp;\", \"\u003c\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\" }[c]));\n  const num = (id) => id.replace(\"-\", \".\");\n  const plural = (n, forms) => {\n    const a = n % 10, b = n % 100;\n    return forms[a === 1 && b !== 11 ? 0 : a >= 2 && a \u003c= 4 && (b \u003c 12 || b > 14) ? 1 : 2];\n  };\n\n  /* ---------- Порядок страниц ---------- */\n  const order = [{ kind: \"home\", id: \"\", href: \"index.html\", title: \"Оглавление\" }];\n  const lessons = [];\n  C.modules.forEach((m, i) => {\n    order.push({ kind: \"module\", id: m.id, href: m.id + \"/index.html\", title: \"Модуль \" + (i + 1) + \". \" + m.title });\n    m.lessons.forEach((l) => {\n      lessons.push(l);\n      order.push({ kind: \"lesson\", id: l.id, href: m.id + \"/\" + l.id + \".html\", title: num(l.id) + \". \" + l.title });\n    });\n  });\n  const here = order.findIndex((p) => p.kind === page && p.id === pageId);\n\n  /* ---------- Прогресс ---------- */\n  let done = new Set();\n  try { done = new Set(JSON.parse(localStorage.getItem(DONE_KEY) || \"[]\")); } catch (e) {}\n  const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch (e) {} };\n  const doneIn = (m) => m.lessons.filter((l) => done.has(l.id)).length;\n  let walked = new Set();\n  try { walked = new Set(JSON.parse(localStorage.getItem(WALK_KEY) || \"[]\")); } catch (e) {}\n  const saveWalked = () => { try { localStorage.setItem(WALK_KEY, JSON.stringify([...walked])); } catch (e) {} };\n\n  function update() {\n    const total = lessons.length;\n    const n = lessons.filter((l) => done.has(l.id)).length;\n    $$(\"[data-progress-text]\").forEach((e) => { e.textContent = \"Пройдено \" + n + \" из \" + total; });\n    $$(\"[data-progress-bar]\").forEach((e) => { e.style.width = (total ? (n / total) * 100 : 0) + \"%\"; });\n    $$(\"[data-lesson]\").forEach((e) => e.classList.toggle(\"is-done\", done.has(e.dataset.lesson)));\n    C.modules.forEach((m) => {\n      const d = doneIn(m), t = m.lessons.length;\n      $$('[data-mod-cnt=\"' + m.id + '\"]').forEach((e) => { e.textContent = d + \"/\" + t; });\n      $$('[data-mod-bar=\"' + m.id + '\"]').forEach((e) => { e.style.width = (d / t) * 100 + \"%\"; });\n      $$('[data-mod=\"' + m.id + '\"]').forEach((e) => e.classList.toggle(\"is-done\", d === t));\n    });\n    $$(\"[data-done-btn]\").forEach((b) => {\n      const on = done.has(pageId);\n      b.setAttribute(\"aria-pressed\", String(on));\n      b.textContent = on ? \"Урок пройден. Снять отметку\" : \"Отметить урок пройденным\";\n    });\n    const start = document.getElementById(\"start\");\n    if (start) {\n      const next = order.find((p) => p.kind === \"lesson\" && !done.has(p.id));\n      if (n === 0) { start.textContent = \"Начать\"; start.href = order[1].href; }\n      else if (next) { start.textContent = \"Продолжить\"; start.href = next.href; }\n      else { start.textContent = \"Пройти заново\"; start.href = order[1].href; }\n    }\n  }\n\n  /* ---------- Панель и оглавление слева ---------- */\n  function renderShell() {\n    const firstOpen = C.modules.find((m) => doneIn(m) \u003c m.lessons.length) || C.modules[0];\n    const side = C.modules.map((m, i) => {\n      const mine = m.id === pageId || m.lessons.some((l) => page === \"lesson\" && l.id === pageId);\n      const open = here > 0 ? mine : m === firstOpen;\n      const items = m.lessons.map((l) => {\n        const cls = (l.status === \"stub\" ? \"is-stub\" : \"\") + (page === \"lesson\" && l.id === pageId ? \" is-current\" : \"\");\n        return '\u003cli>\u003ca data-lesson=\"' + l.id + '\" class=\"' + cls + '\" href=\"' + ROOT + m.id + \"/\" + l.id + '.html\">' +\n          '\u003cspan class=\"dot\">\u003c/span>\u003cspan>' + num(l.id) + \" \" + esc(l.title) + \"\u003c/span>\u003c/a>\u003c/li>\";\n      }).join(\"\");\n      return '\u003cdetails class=\"side-mod\"' + (open ? \" open\" : \"\") + \">\" +\n        '\u003csummary>\u003cspan class=\"num\">' + (i + 1) + \"\u003c/span>\u003cspan>\" + esc(m.title) + \"\u003c/span>\" +\n        '\u003cspan class=\"cnt\" data-mod-cnt=\"' + m.id + '\">\u003c/span>\u003c/summary>\u003cul>' +\n        '\u003cli>\u003ca class=\"side-intro' + (page === \"module\" && m.id === pageId ? \" is-current\" : \"\") + '\" href=\"' + ROOT + m.id + '/index.html\">' +\n        '\u003cspan class=\"dot\">\u003c/span>\u003cspan>О модуле\u003c/span>\u003c/a>\u003c/li>' + items + \"\u003c/ul>\u003c/details>\";\n    }).join(\"\");\n\n    body.insertAdjacentHTML(\"afterbegin\",\n      '\u003cheader class=\"bar\">' +\n      '\u003cbutton class=\"icon-btn bar-menu\" type=\"button\" aria-label=\"Оглавление\" aria-expanded=\"false\">\u003c/button>' +\n      '\u003ca class=\"bar-title\" href=\"' + ROOT + 'index.html\">' + esc(C.short) + \"\u003c/a>\" +\n      '\u003cspan class=\"bar-spacer\">\u003c/span>' +\n      '\u003cspan class=\"bar-progress\">\u003cspan data-progress-text>\u003c/span>\u003ci>\u003cb data-progress-bar>\u003c/b>\u003c/i>\u003c/span>' +\n      '\u003cbutton class=\"icon-btn bar-theme\" type=\"button\" aria-label=\"Светлая или тёмная тема\">\u003c/button>' +\n      \"\u003c/header>\" +\n      '\u003cnav class=\"side\" aria-label=\"Оглавление\">' + side +\n      '\u003cp class=\"side-foot\">\u003ca href=\"' + ROOT + 'kit.html\">Витрина блоков\u003c/a>\u003c/p>\u003c/nav>' +\n      '\u003cdiv class=\"scrim\">\u003c/div>');\n\n    const menu = document.querySelector(\".bar-menu\");\n    const closeNav = () => { body.classList.remove(\"nav-open\"); menu.setAttribute(\"aria-expanded\", \"false\"); };\n    menu.onclick = () => menu.setAttribute(\"aria-expanded\", String(body.classList.toggle(\"nav-open\")));\n    document.querySelector(\".scrim\").onclick = closeNav;\n    document.addEventListener(\"keydown\", (e) => {\n      if (e.key === \"Escape\" && body.classList.contains(\"nav-open\")) { closeNav(); menu.focus(); }\n    });\n\n    document.querySelector(\".bar-theme\").onclick = () => {\n      const next = document.documentElement.dataset.theme === \"dark\" ? \"light\" : \"dark\";\n      document.documentElement.dataset.theme = next;\n      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}\n    };\n\n    const nav = document.querySelector(\".side\");\n    const cur = nav.querySelector(\".is-current\");\n    if (cur) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2;\n  }\n\n  /* ---------- Главная и страница модуля ---------- */\n  function renderLists() {\n    const mods = document.getElementById(\"modules\");\n    if (mods) {\n      mods.innerHTML = C.modules.map((m, i) =>\n        '\u003cli data-mod=\"' + m.id + '\">\u003cspan class=\"mod-num\">' + (i + 1) + \"\u003c/span>\" +\n        '\u003ca class=\"mod-card\" href=\"' + m.id + '/index.html\">\u003cb>' + esc(m.title) + \"\u003c/b>\" +\n        '\u003cspan class=\"mod-about\">' + esc(m.about) + \"\u003c/span>\" +\n        '\u003cspan class=\"mod-meta\">\u003cspan>' + m.lessons.length + \" \" + plural(m.lessons.length, [\"урок\", \"урока\", \"уроков\"]) + \"\u003c/span>\" +\n        '\u003ci>\u003cb data-mod-bar=\"' + m.id + '\">\u003c/b>\u003c/i>\u003cspan data-mod-cnt=\"' + m.id + '\">\u003c/span>\u003c/span>\u003c/a>\u003c/li>').join(\"\");\n    }\n    const stats = document.getElementById(\"stats\");\n    if (stats) {\n      stats.textContent = C.modules.length + \" \" + plural(C.modules.length, [\"модуль\", \"модуля\", \"модулей\"]) +\n        \" · \" + lessons.length + \" \" + plural(lessons.length, [\"урок\", \"урока\", \"уроков\"]);\n    }\n    $$(\"[data-lessons]\").forEach((box) => {\n      const m = C.modules.find((x) => x.id === box.dataset.lessons);\n      if (!m) return;\n      box.innerHTML = m.lessons.map((l) =>\n        '\u003cli>\u003ca data-lesson=\"' + l.id + '\" href=\"' + l.id + '.html\">\u003cspan class=\"n\">' + num(l.id) + \"\u003c/span>\" +\n        '\u003cspan class=\"t\">' + esc(l.title) + '\u003c/span>\u003cspan class=\"time\">' + (l.min ? l.min + \" мин\" : \"скоро\") + \"\u003c/span>\u003c/a>\u003c/li>\").join(\"\");\n    });\n  }\n\n  /* ---------- Назад / дальше ---------- */\n  function renderPager() {\n    if (here \u003c 0) return;\n    $$(\"main > nav.pager\").forEach((nav) => {\n      const prev = order[here - 1], next = order[here + 1];\n      nav.innerHTML =\n        (prev ? '\u003ca class=\"prev\" rel=\"prev\" href=\"' + ROOT + prev.href + '\">\u003csmall>Назад\u003c/small>' + esc(prev.title) + \"\u003c/a>\" : \"\") +\n        (next ? '\u003ca class=\"next\" rel=\"next\" href=\"' + ROOT + next.href + '\">\u003csmall>Дальше\u003c/small>' + esc(next.title) + \"\u003c/a>\"\n              : '\u003ca class=\"next\" href=\"' + ROOT + 'index.html\">\u003csmall>Конец курса\u003c/small>К оглавлению\u003c/a>');\n    });\n  }\n\n  /* ---------- Пошаговая схема ---------- */\n  /* Два вида (правило V5).\n     Процесс: схема видна целиком, по стрелкам идёт синяя точка. Шаг — пункт списка steps:\n       data-at — фигура шага, data-go — через что точка идёт к ней (стрелки и фигуры по data-id).\n     Сборка: элементы с data-step появляются по одному, последний шаг — полная схема. */\n  function initStepper(fig, index) {\n    const notes = $$(\".steps > li\", fig);\n    const box = fig.querySelector(\".steps\");\n    const svg = fig.querySelector(\"svg\");\n    const parts = $$(\"[data-step]\", fig);\n    const process = !!svg && notes.some((li) => li.dataset.at);\n    const max = process ? notes.length : Math.max.apply(null, parts.map((e) => +e.dataset.step));\n    if (!(max > 1) || !box) return;\n\n    /* Под схемой два элемента: строка текста и кнопка. В строке сначала вывод из подписи,\n       во время шагов — текст шага, после последнего шага снова вывод. Номера шага нет:\n       где читатель, показывает синий на схеме. */\n    const bar = document.createElement(\"div\");\n    bar.className = \"stepper\";\n    bar.innerHTML = '\u003cdiv class=\"slot\" aria-live=\"polite\">\u003c/div>\u003cspan class=\"ctrl\">' +\n      '\u003cbutton type=\"button\" class=\"prev\" aria-label=\"Назад\">←\u003c/button>\u003cbutton type=\"button\" class=\"next\">\u003c/button>\u003c/span>';\n    box.parentNode.insertBefore(bar, box);\n    const slot = bar.querySelector(\".slot\");\n    slot.appendChild(box);\n    const cap = fig.querySelector(\":scope > figcaption\");\n    if (cap) slot.appendChild(cap);\n    const prev = bar.querySelector(\".prev\"), next = bar.querySelector(\".next\");\n\n    /* Точка на схеме процесса */\n    const NS = \"http://www.w3.org/2000/svg\";\n    const byId = (id) => svg.querySelector('[data-id=\"' + id + '\"]');\n    const isFlow = (el) => el.classList.contains(\"flow\");\n    const route = (li) => (li.dataset.go || \"\").split(/\\s+/).filter(Boolean).map(byId).filter(Boolean);\n    let token = null, run = 0;\n    /* На узком экране схема прокручивается вбок: держим точку в поле зрения (правило V14). */\n    const wide = svg && svg.closest(\".wide\");\n    const follow = (x) => {\n      if (!wide || wide.scrollWidth \u003c= wide.clientWidth + 1) return;\n      const vb = svg.viewBox.baseVal;\n      const px = (x - vb.x) * svg.getBoundingClientRect().width / vb.width;\n      const w = wide.clientWidth, pad = 48;\n      if (px \u003c wide.scrollLeft + pad || px > wide.scrollLeft + w - pad) {\n        wide.scrollTo({ left: Math.max(0, px - w / 2), behavior: calm ? \"auto\" : \"smooth\" });\n      }\n    };\n    const put = (p) => { token.setAttribute(\"cx\", p.x); token.setAttribute(\"cy\", p.y); follow(p.x); };\n    /* Когда точка доехала, фигура шага должна быть видна целиком, а не только её край у точки. */\n    const reveal = (id) => {\n      const el = byId(id);\n      if (!el || !wide || wide.scrollWidth \u003c= wide.clientWidth + 1) return;\n      const vb = svg.viewBox.baseVal, k = svg.getBoundingClientRect().width / vb.width;\n      const b = (el.querySelector(\".shape\") || el).getBBox();\n      const l = (b.x - vb.x) * k, r = (b.x + b.width - vb.x) * k, w = wide.clientWidth, pad = 16;\n      if (l \u003c wide.scrollLeft + pad || r > wide.scrollLeft + w - pad) {\n        wide.scrollTo({ left: Math.max(0, (l + r) / 2 - w / 2), behavior: calm ? \"auto\" : \"smooth\" });\n      }\n    };\n    const endOf = (path) => path.getPointAtLength(path.getTotalLength());\n    const centre = (el) => {\n      const b = (el.querySelector(\".shape\") || el).getBBox();\n      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };\n    };\n    const mark = (id) => $$(\"[data-id]\", svg).forEach((e) => e.classList.toggle(\"is-now\", e.dataset.id === id));\n    /* Где точка стоит после шага: у конца последней стрелки. Без стрелок — у входа в фигуру,\n       чтобы не закрыть надпись: на конце входящей стрелки или у левого края задачи.\n       В центре — только у события (кружка) без входа. */\n    const entryOf = (el) => {\n      const b = (el.querySelector(\".shape\") || el).getBBox(), near = 3;\n      for (const f of $$(\".flow\", svg)) {\n        const p = endOf(f);\n        if (p.x >= b.x - near && p.x \u003c= b.x + b.width + near && p.y >= b.y - near && p.y \u003c= b.y + b.height + near) return p;\n      }\n      return el.classList.contains(\"task\") ? { x: b.x, y: b.y + b.height / 2 } : centre(el);\n    };\n    const restOf = (li) => {\n      const flows = route(li).filter(isFlow);\n      return flows.length ? endOf(flows[flows.length - 1]) : entryOf(byId(li.dataset.at));\n    };\n    const settle = (li) => { run++; mark(li.dataset.at); put(restOf(li)); reveal(li.dataset.at); };\n    const travel = (li) => {\n      const me = ++run, way = route(li);\n      let i = 0;\n      /* Шаг может начаться не там, где точка стоит: тогда она коротко доезжает до начала первой стрелки, а не прыгает.\n         Далеко — например, если нажали «Дальше» на полпути, — не едем через всю схему, а переносим сразу. */\n      const glide = (to, done) => {\n        const x0 = +token.getAttribute(\"cx\"), y0 = +token.getAttribute(\"cy\"), d = Math.hypot(to.x - x0, to.y - y0);\n        if (!(d > 2)) return done();\n        if (d > 120) { put(to); return done(); }\n        const t0 = performance.now(), dur = Math.max(160, d * 3);\n        (function frame(now) {\n          if (me !== run) return;\n          const t = Math.min(1, (now - t0) / dur);\n          put({ x: x0 + (to.x - x0) * t, y: y0 + (to.y - y0) * t });\n          if (t \u003c 1) requestAnimationFrame(frame); else done();\n        })(t0);\n      };\n      (function step() {\n        if (me !== run) return;\n        if (i >= way.length) { mark(li.dataset.at); reveal(li.dataset.at); return; }\n        const el = way[i++];\n        if (!isFlow(el)) { mark(el.dataset.id); setTimeout(step, 160); return; }\n        const len = el.getTotalLength(), dur = Math.max(260, len * 3);\n        const run1 = () => {\n          const t0 = performance.now();\n          (function frame(now) {\n            if (me !== run) return;\n            const t = Math.min(1, (now - t0) / dur);\n            put(el.getPointAtLength(len * t));\n            if (t \u003c 1) requestAnimationFrame(frame); else step();\n          })(t0);\n        };\n        if (i === 1) glide(el.getPointAtLength(0), run1); else run1();\n      })();\n    };\n    if (process) {\n      token = document.createElementNS(NS, \"circle\");\n      token.setAttribute(\"class\", \"token\");\n      token.setAttribute(\"r\", \"6\");\n      svg.appendChild(token);\n    }\n\n    /* Сравнение на телефоне выше экрана: после нажатия держим текущую строку в поле зрения (V14). */\n    const keep = () => {\n      const cur = parts.filter((e) => +e.dataset.step === k).map((e) => e.getBoundingClientRect());\n      if (!cur.length) return;\n      const top = Math.min.apply(null, cur.map((r) => r.top)), bottom = Math.max.apply(null, cur.map((r) => r.bottom));\n      const room = window.innerHeight - (getComputedStyle(bar).position === \"sticky\" ? bar.offsetHeight : 0);\n      const head = (document.querySelector(\".bar\") || { offsetHeight: 0 }).offsetHeight + 12; /* верх экрана закрывает шапка */\n      const dy = top \u003c head ? top - head : bottom > room - 12 ? Math.min(bottom - room + 12, top - head) : 0;\n      if (dy) window.scrollBy({ top: dy, behavior: calm ? \"auto\" : \"smooth\" });\n    };\n\n    /* Кнопка тёмная, пока схему не прошли по шагам: это главное действие на экране.\n       Дошёл до последнего шага — схема пройдена, на выводе кнопка становится тихой.\n       Отметку помним в браузере, как прогресс уроков. */\n    const key = (pageId || location.pathname) + \"#\" + index;\n    let seen = walked.has(key);\n    const label = (text, mark) => '\u003cspan class=\"label\">' + text + '\u003c/span> \u003cspan class=\"ar\" aria-hidden=\"true\">' + mark + \"\u003c/span>\";\n\n    /* k = 0 — вся схема и вывод, 1…max — шаги. */\n    let k = 0;\n    const show = (n, move, user) => {\n      k = Math.min(max, Math.max(0, n));\n      parts.forEach((e) => {\n        const s = +e.dataset.step;\n        e.classList.toggle(\"is-on\", k === 0 || s \u003c= k);\n        e.classList.toggle(\"is-now\", s === k);\n      });\n      notes.forEach((li, i) => li.classList.toggle(\"is-now\", i === k - 1));\n      fig.classList.toggle(\"is-start\", k === 0);\n      fig.classList.toggle(\"is-final\", k === 0 || k === max);\n      prev.style.visibility = k === 0 ? \"hidden\" : \"\";\n      if (k === max && !seen) { seen = true; walked.add(key); saveWalked(); }\n      next.innerHTML = k === 0 ? (seen ? label(\"По шагам ещё раз\", \"↺\") : label(\"По шагам\", \"→\"))\n        : label(k === max ? \"Итог\" : \"Дальше\", \"→\");\n      next.classList.toggle(\"is-quiet\", k === 0 && seen);\n      if (process) {\n        token.style.visibility = k === 0 ? \"hidden\" : \"\";\n        if (k === 0) { run++; mark(null); } else (move && !calm ? travel : settle)(notes[k - 1]);\n      } else if (user) keep();\n    };\n    prev.onclick = () => show(k - 1, false, true);\n    next.onclick = () => (k === max ? show(0, false, true) : show(k + 1, k > 0, true));\n    show(0, false);\n\n    /* Схема впервые на экране, а её ещё не проходили — стрелка дважды толкается вправо.\n       Один раз, без мигания по кругу; без движения в системе — без подсказки. */\n    if (!seen && !calm && \"IntersectionObserver\" in window) {\n      const watch = new IntersectionObserver((list) => {\n        if (!list.some((e) => e.isIntersecting)) return;\n        watch.disconnect();\n        if (k === 0 && !seen) setTimeout(() => next.classList.add(\"nudge\"), 400);\n      }, { threshold: 0.6 });\n      watch.observe(bar);\n      next.addEventListener(\"animationend\", () => next.classList.toggle(\"nudge\", false));\n    }\n  }\n\n  /* ---------- Тест ---------- */\n  function initQuiz(sec) {\n    const qs = $$(\".q\", sec);\n    if (!qs.length) return;\n    const counts = page === \"lesson\" && !isStub;\n    const state = new Map();\n    const result = document.createElement(\"p\");\n    result.className = \"quiz-result\";\n    result.hidden = true;\n    result.setAttribute(\"aria-live\", \"polite\");\n    sec.appendChild(result);\n\n    const finish = () => {\n      if (state.size \u003c qs.length) return;\n      const ok = Array.from(state.values()).filter(Boolean).length;\n      /* Зачёт — не больше одной ошибки, как в источнике. */\n      const pass = ok >= qs.length - 1;\n      const note = !counts ? \"\" : pass ? \" Урок отмечен как пройденный.\" : \" Урок засчитывается, если ошибок не больше одной.\";\n      result.innerHTML = \"\u003cspan>Верно \" + ok + \" из \" + qs.length + \".\" + note +\n        '\u003c/span>\u003cbutton type=\"button\" class=\"again\">Пройти ещё раз\u003c/button>';\n      result.hidden = false;\n      result.querySelector(\".again\").onclick = resetAll;\n      if (counts && pass) { done.add(pageId); saveDone(); update(); }\n    };\n\n    const resets = qs.map((q) => {\n      const right = (q.dataset.correct || \"\").split(\",\").map((s) => s.trim()).filter(Boolean);\n      const multi = right.length > 1;\n      const items = $$(\".q-opts > li\", q);\n      const btn = (li) => li.querySelector(\"button\");\n      const pressed = (li) => btn(li).getAttribute(\"aria-pressed\") === \"true\";\n      let check = null;\n\n      const grade = (picked) => {\n        const ok = picked.length === right.length && picked.every((p) => right.includes(p));\n        items.forEach((li) => {\n          const isRight = right.includes(li.dataset.opt), isPicked = picked.includes(li.dataset.opt);\n          li.classList.toggle(\"is-right\", isRight);\n          li.classList.toggle(\"is-wrong\", isPicked && !isRight);\n          li.classList.toggle(\"is-shown\", isRight || isPicked);\n          btn(li).disabled = true;\n        });\n        if (check) check.hidden = true;\n        state.set(q, ok);\n        finish();\n      };\n\n      if (multi) {\n        check = document.createElement(\"button\");\n        check.type = \"button\";\n        check.className = \"check\";\n        check.textContent = \"Проверить\";\n        check.disabled = true;\n        q.appendChild(check);\n        items.forEach((li) => {\n          btn(li).setAttribute(\"aria-pressed\", \"false\");\n          btn(li).onclick = () => {\n            btn(li).setAttribute(\"aria-pressed\", String(!pressed(li)));\n            check.disabled = !items.some(pressed);\n          };\n        });\n        check.onclick = () => grade(items.filter(pressed).map((li) => li.dataset.opt));\n      } else {\n        items.forEach((li) => { btn(li).onclick = () => grade([li.dataset.opt]); });\n      }\n\n      return () => {\n        items.forEach((li) => {\n          li.classList.remove(\"is-right\", \"is-wrong\", \"is-shown\");\n          btn(li).disabled = false;\n          if (multi) btn(li).setAttribute(\"aria-pressed\", \"false\");\n        });\n        if (check) { check.hidden = false; check.disabled = true; }\n      };\n    });\n\n    function resetAll() {\n      state.clear();\n      resets.forEach((r) => r());\n      result.hidden = true;\n      qs[0].scrollIntoView({ block: \"center\", behavior: calm ? \"auto\" : \"smooth\" });\n    }\n  }\n\n  /* ---------- Кнопка «пройдено» ---------- */\n  function initDoneBox() {\n    if (page !== \"lesson\" || isStub) return;\n    const pager = document.querySelector(\"main > nav.pager\");\n    if (!pager) return;\n    const box = document.createElement(\"div\");\n    box.className = \"done-box\";\n    box.innerHTML = '\u003cbutton type=\"button\" data-done-btn aria-pressed=\"false\">\u003c/button>';\n    pager.parentNode.insertBefore(box, pager);\n    box.firstChild.onclick = () => {\n      if (done.has(pageId)) done.delete(pageId); else done.add(pageId);\n      saveDone();\n      update();\n    };\n  }\n\n  /* ---------- Витрина: показываем разметку каждого блока ---------- */\n  /* Длинные слова в таблицах: на узком экране переносим по слогам, а не где попало. */\n  function softHyphens(cell) {\n    const vowel = (c) => !!c && \"аеёиоуыэюя\".includes(c.toLowerCase());\n    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);\n    for (let n; (n = walker.nextNode()); ) {\n      n.nodeValue = n.nodeValue.replace(/[а-яё]{10,}/gi, (w) => {\n        let out = \"\";\n        for (let i = 0; i \u003c w.length; i++) {\n          out += w[i];\n          const next = w[i + 1];\n          if (i >= 2 && i \u003c w.length - 3 && vowel(w[i]) && !vowel(next) && !\"йьъ\".includes(next.toLowerCase()) && vowel(w[i + 2])) out += \"­\";\n        }\n        return out;\n      });\n    }\n  }\n\n  function initKit() {\n    $$(\".kit-demo\").forEach((demo) => {\n      const lines = (demo.dataset.code || demo.innerHTML).replace(/^\\s*\\n/, \"\").replace(/\\s+$/, \"\").split(\"\\n\");\n      const pad = Math.min.apply(null, lines.filter((l) => l.trim()).map((l) => l.match(/^\\s*/)[0].length));\n      const box = document.createElement(\"details\");\n      box.className = \"kit-code\";\n      box.innerHTML = \"\u003csummary>Разметка\u003c/summary>\u003cpre>\u003ccode>\" + esc(lines.map((l) => l.slice(pad)).join(\"\\n\")) + \"\u003c/code>\u003c/pre>\";\n      demo.insertAdjacentElement(\"afterend\", box);\n    });\n  }\n\n  /* Витрину читаем первой: до того как скрипт добавит в блоки свои кнопки. */\n  initKit();\n  document.querySelectorAll(\".table-wrap th, .table-wrap td\").forEach(softHyphens);\n  renderShell();\n  renderLists();\n  renderPager();\n  $$(\"[data-stepper]\").forEach((fig, i) => initStepper(fig, i));\n  $$(\"section.quiz\").forEach(initQuiz);\n  initDoneBox();\n  update();\n})();\n";
+  var HOME = "m3";
+  var FILE = "module-03.html";
+  /* Любая ссылка курса — «1-1.html», «#m1/1-2.html», «#index.html» — ведёт на страницу в этом файле. */
+  function keyOf(href) {
+    var m = /(\d+-\d+)\.html$/.exec(href || "");
+    if (m) return PAGES[m[1]] ? m[1] : null;
+    return /index\.html$/.test(href || "") ? HOME : null;
+  }
+  function show(key) {
+    var p = PAGES[key] || PAGES[HOME], b = document.body;
+    document.title = p.title;
+    b.className = "";
+    b.dataset.page = p.page; b.dataset.id = p.id; b.dataset.status = p.status;
+    b.innerHTML = p.html;
+    var s = document.createElement("script");
+    s.textContent = CODE;
+    b.appendChild(s);
+    /* Оглавления курса в файле нет: «назад» со страницы модуля убираем, конец модуля ведёт к его началу. */
+    Array.prototype.forEach.call(document.querySelectorAll("main > nav.pager a"), function (a) {
+      if (a.classList.contains("prev") && p.key === HOME) a.remove();
+      var small = a.querySelector("small");
+      if (small && small.textContent === "Конец курса") a.innerHTML = "<small>Конец модуля</small>К началу модуля";
+    });
+    /* На сайте — кнопка «Скачать HTML». В скачанном файле она не нужна. */
+    var theme = document.querySelector(".bar .bar-theme");
+    if (theme && location.protocol !== "file:") theme.insertAdjacentHTML("beforebegin",
+      '<a class="bar-download" href="' + FILE + '" download aria-label="Скачать HTML" title="Файл откроется без интернета">' +
+      '<span class="long">Скачать HTML</span><span class="short">Скачать</span></a>');
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    var key = a && keyOf(a.getAttribute("href"));
+    if (!key) return;
+    e.preventDefault();
+    if (location.hash === "#" + key) show(key); else location.hash = key;
+  }, true);
+  window.addEventListener("hashchange", function () { show(keyOf(location.hash) || location.hash.slice(1)); });
+  show(keyOf(location.hash) || location.hash.slice(1) || HOME);
+})();</script>
+</body>
+</html>
