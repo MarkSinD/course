@@ -256,10 +256,12 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
 
 /* ---------- Схема на SVG: фигуры BPMN ---------- */
 .viz svg { display: block; width: 100%; height: auto; }
+.viz svg.narrow { max-width: 320px; margin-inline: auto; } /* узкая высокая схема: текст того же размера, что на широких */
 .viz svg text { font-family: var(--font); font-size: 14px; fill: var(--text); }
 .viz svg .note { font-size: 13px; fill: var(--muted); }
 .viz svg .lane { font-weight: 600; fill: var(--muted); }
 .viz svg .rule { stroke: var(--line); stroke-width: 1; }
+.viz svg .limit { fill: none; stroke: var(--muted); stroke-width: 1.2; } /* граница внутри фигуры: лимит окна */
 .viz svg .shape { fill: var(--bg); stroke: var(--text); stroke-width: 1.2; transition: stroke .25s, fill .25s; }
 .viz svg .end .shape { stroke-width: 3; }
 .viz svg .flow { fill: none; stroke: var(--text); stroke-width: 1.2; }
@@ -292,6 +294,7 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
   .cmp tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
   .cmp tr:last-child { border-bottom: 0; }
   .cmp td { padding: 2px 0; border: 0; }
+  .cmp tr[data-step] > td:first-child { white-space: normal; } /* карточкам на телефоне перенос нужен */
   .cmp td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
   .cmp td .beat { margin-top: 4px; }
   /* Карточки сравнения и слои выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
@@ -342,7 +345,7 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
 }
 .layer.key { border-width: 2px; }
 .layer > b { flex: none; min-width: 8.5em; font-weight: 600; }
-.layers.wide > .layer > b { min-width: 10.5em; } /* длинные имена слоёв */
+.layers.wide > .layer > b { min-width: 12.5em; } /* длинные имена слоёв */
 .layer > span { font-size: .88rem; color: var(--muted); }
 .layers.nest > .layer:nth-child(2) { margin-inline: 14px; }
 .layers.nest > .layer:nth-child(3) { margin-inline: 28px; }
@@ -403,6 +406,7 @@ td:first-child { font-weight: 500; }
 .js [data-stepper]:not(.is-final) .scene > li[data-step]:not(.is-on) { display: none; }
 .js [data-stepper] .scene > li.is-now { border-left-color: var(--accent); }
 .js [data-stepper] .flow > li.is-now, .js [data-stepper] .layer.is-now { border-color: var(--accent); background: var(--accent-soft); }
+.js [data-stepper]:not(.is-final) svg .appear[data-step]:not(.is-on) { opacity: 0; } /* часть схемы, которая появляется на своём шаге */
 
 /* ---------- Кнопки ---------- */
 .btn, .done-box button, .quiz button.check, .quiz button.again {
@@ -548,6 +552,11 @@ main.site { margin-left: 0; padding-top: 56px; }
       <b>Модуль 3. Спецификация</b>
       <span class="about">Как записать поведение, по которому принимают результат.</span>
       <span class="acts"><a class="btn" href="module-03.html">Открыть</a><a class="get" href="module-03.html" download>Скачать HTML</a></span>
+    </li>
+    <li>
+      <b>Модуль 4. Контекст в окне агента</b>
+      <span class="about">Что агент видит, когда работает, и как это влияет на результат.</span>
+      <span class="acts"><a class="btn" href="module-04.html">Открыть</a><a class="get" href="module-04.html" download>Скачать HTML</a></span>
     </li>
   </ol>
 </main>
