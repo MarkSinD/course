@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Модуль 2. Постановка задачи агенту — AI-driven PDLC</title>
+<style>
+/* Каркас курса. Без внешних зависимостей: открывается двойным кликом. */
+
+/* ---------- Переменные ---------- */
+:root {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+  --maxw: 720px;
+  --vizw: 880px;           /* схема и таблица на широком экране */
+  --side: 304px;
+  --bar: 56px;
+  --r: 14px;
+  --r-sm: 9px;
+
+  /* Каркас серый. Синий — только смысл на схеме: текущий шаг и главное (правило V6). */
+  --bg: #ffffff;
+  --bg-soft: #fafafa;      /* оглавление слева */
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;    /* настоящая вещь в pre, наведение */
+  --select: #ededef;       /* текущий урок в оглавлении */
+  --text: #18181b;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --strong: #d4d4d8;       /* рамка кнопки */
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --on-accent: #ffffff;
+
+  /* Цвета со смыслом (правило V6). Остальное — цвета текста и серое. */
+  --warn: #8a5300;   --warn-soft: #fff0d1;   /* найденная проблема */
+  --check: #18794e;  --check-soft: #e3f4ea;  /* только ответ теста: верный. Прогресс и «пройдено» — тёмные (V6) */
+  --bad: #b42318;    --bad-soft: #fde8e5;    /* неверный ответ */
+
+  --shadow: 0 1px 2px rgba(20, 20, 30, .05), 0 8px 24px rgba(20, 20, 30, .06);
+}
+
+:root[data-theme="dark"] {
+  --bg: #111113;
+  --bg-soft: #141416;
+  --surface: #18181b;
+  --surface-2: #232326;
+  --select: #27272a;
+  --text: #ededef;
+  --muted: #a1a1aa;
+  --line: #2a2a2e;
+  --strong: #3f3f46;
+  --accent: #7ea6ff;
+  --accent-soft: #1b2748;
+  --on-accent: #0e1220;
+
+  --warn: #f2b65a;   --warn-soft: #33270f;
+  --check: #57d08a;  --check-soft: #15291d;
+  --bad: #ff8a80;    --bad-soft: #351a18;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .28);
+}
+
+/* ---------- База ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 17px; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 16px); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.65;
+}
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; letter-spacing: -.015em; }
+h1 { font-size: clamp(1.8rem, 1.2rem + 2.6vw, 2.5rem); font-weight: 650; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+p, ul, ol, dl, figure, pre { margin: 0; }
+a { color: var(--text); text-decoration-color: var(--strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+code { font-family: var(--mono); font-size: .88em; background: var(--surface-2); padding: .1em .35em; border-radius: 5px; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 6px; }
+[hidden] { display: none !important; }
+.nowrap { white-space: nowrap; }
+
+/* Настоящая вещь: чат, вывод тестов, логи, код. Только у неё серый фон. */
+pre {
+  padding: 10px 14px; border-radius: 8px; background: var(--surface-2);
+  font-family: var(--mono); font-size: .84rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+pre b { color: var(--accent); font-weight: 650; }
+mark { padding: .05em .3em; border-radius: 4px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Верхняя панель ---------- */
+.bar {
+  position: fixed; inset: 0 0 auto 0; height: var(--bar); z-index: 30;
+  display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.bar-title { font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; }
+.bar-spacer { flex: 1; }
+.bar-progress { display: flex; align-items: center; gap: 10px; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.bar-progress i { display: block; width: 72px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.bar-progress b { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--text); transition: width .4s; }
+
+.icon-btn {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.bar-menu { display: none; --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h18v2.4H3zm0 5.8h18v2.4H3zm0 5.8h18V19H3z'/%3E%3C/svg%3E"); }
+.bar-theme { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2.4a7.6 7.6 0 0 0 0 15.2z'/%3E%3C/svg%3E"); }
+
+/* ---------- Оглавление слева ---------- */
+.side {
+  position: fixed; top: var(--bar); bottom: 0; left: 0; width: var(--side); z-index: 20;
+  overflow: auto; padding: 14px 10px 32px;
+  background: var(--bg-soft); border-right: 1px solid var(--line);
+}
+.side-mod > summary {
+  list-style: none; display: flex; gap: 10px; align-items: flex-start;
+  padding: 8px; border-radius: 10px; cursor: pointer;
+  font-size: .88rem; font-weight: 500; line-height: 1.3;
+}
+.side-mod > summary::-webkit-details-marker { display: none; }
+.side-mod > summary:hover { background: var(--surface-2); }
+.side-mod .num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: .74rem; font-weight: 500; border: 1px solid var(--line); color: var(--muted);
+}
+.side-mod[open] .num { border-color: var(--strong); color: var(--text); }
+.side-mod .cnt { margin-left: auto; padding-top: 3px; font-size: .74rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.side-mod ul { list-style: none; margin: 2px 0 10px; padding: 0 0 0 22px; }
+.side-mod a {
+  display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px;
+  color: var(--text); text-decoration: none; font-size: .84rem; line-height: 1.35;
+}
+.side-mod a:hover { background: var(--surface-2); }
+.side-mod a.is-stub { color: var(--muted); }
+.side-mod a.is-current { background: var(--select); font-weight: 500; }
+.dot { flex: none; width: 13px; height: 13px; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--muted); opacity: .55; }
+.is-done > .dot { opacity: 1; border-color: var(--text); background: var(--text); box-shadow: inset 0 0 0 2.5px var(--bg); }
+.side-intro .dot { visibility: hidden; }
+.side-foot { margin: 14px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: .8rem; }
+.side-foot a { color: var(--muted); }
+.scrim { display: none; }
+
+/* ---------- Колонка с текстом ---------- */
+main { margin-left: var(--side); padding: calc(var(--bar) + 44px) 24px 96px; }
+main > * { max-width: var(--maxw); margin-left: auto; margin-right: auto; }
+/* Ритм отступов — четыре ступени:
+   8 — внутри одной группы (заголовок урока и его время),
+   16 — между абзацами,
+   32 — между текстом и схемой, примером или термином: это отдельные вещи,
+   56 — между разделами. Заголовок раздела ближе к своему тексту, чем к прошлому разделу. */
+main > * + * { margin-top: 56px; }
+section > * + *, header:not(.bar) > * + *, .kit-demo > * + * { margin-top: 16px; }
+section > * + :is(figure, aside, .compare), section > :is(figure, aside, .compare) + * { margin-top: 32px; }
+section > h2 + * { margin-top: 12px; }
+.lesson-head > h1, .lesson-head > .meta { margin-top: 8px; }
+.lesson-head > .goal { margin-top: 20px; }
+@media (max-width: 520px) {
+  main > * + * { margin-top: 44px; }
+  section > * + :is(figure, aside, .compare), section > :is(figure, aside, .compare) + * { margin-top: 24px; }
+}
+
+@media (max-width: 1000px) {
+  main { margin-left: 0; padding-left: 18px; padding-right: 18px; }
+  .bar-menu { display: grid; }
+  .side { width: min(86vw, 330px); transform: translateX(-102%); visibility: hidden; transition: transform .25s, visibility .25s; box-shadow: var(--shadow); }
+  .nav-open .side { transform: none; visibility: visible; }
+  .nav-open .scrim { display: block; position: fixed; inset: var(--bar) 0 0 0; z-index: 15; background: rgba(0, 0, 0, .35); }
+}
+@media (max-width: 520px) {
+  html { font-size: 16px; }
+  .bar { gap: 8px; padding: 0 12px; }
+  .bar-progress { font-size: .75rem; }
+  .bar-progress i { display: none; }
+  .table-wrap table { table-layout: fixed; }
+  .table-wrap th, .table-wrap td { padding: 8px 4px; font-size: .86rem; overflow-wrap: anywhere; }
+}
+
+/* ---------- Шапка урока ---------- */
+.eyebrow { font-size: .88rem; font-weight: 500; color: var(--muted); }
+.lead { font-size: 1.12rem; color: var(--muted); }
+.meta { display: flex; gap: 14px; flex-wrap: wrap; }
+.time, .tag { font-size: .85rem; color: var(--muted); }
+.goal b { font-weight: 600; }
+
+/* ---------- Подписи блоков: мелкие серые заглавные, без рамок ---------- */
+.situation::before, .term::before, .example::before, .was::before, .now::before {
+  display: block; margin-bottom: 6px;
+  font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.situation::before { content: "Ситуация"; }
+.term::before { content: "Термин"; }
+.example::before { content: "Пример"; }
+.was::before { content: "Было"; }
+.now::before { content: "Стало"; color: var(--text); }
+.situation[data-label]::before, .term[data-label]::before, .example[data-label]::before,
+.was[data-label]::before, .now[data-label]::before { content: attr(data-label); }
+
+.situation { font-size: 1.05rem; }
+.example > * + * { margin-top: 10px; }
+
+/* ---------- Раздел ---------- */
+.lesson { counter-reset: part; }
+.part > h2 { display: flex; gap: 12px; align-items: baseline; }
+.part > h2::before {
+  counter-increment: part; content: counter(part);
+  flex: none; min-width: .9em; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.part ul, .part ol:not([class]), .summary ol { padding-left: 1.3em; }
+.part li + li { margin-top: 6px; }
+
+/* ---------- Было / стало ---------- */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.compare > * > * + * { margin-top: 6px; }
+.was { color: var(--muted); }
+@media (max-width: 560px) { .compare { grid-template-columns: 1fr; gap: 18px; } }
+
+/* ---------- Схема: без рамки, часть страницы ---------- */
+.viz > * + * { margin-top: 16px; }
+/* Текст — 720 px, чтобы строка читалась. Схема и таблица выходят за колонку, если есть место, — до 880 px.
+   Место — ширина окна без оглавления, полей и полосы прокрутки. */
+.viz {
+  --room: calc(100vw - var(--side) - 64px);
+  --over: clamp(0px, (var(--room) - var(--maxw)) / 2, (var(--vizw) - var(--maxw)) / 2);
+  margin-inline: calc(-1 * var(--over));
+}
+main > .viz { max-width: var(--vizw); margin-inline: auto; }
+/* Строка шага и подпись — по колонке текста: левый край текста урока не прыгает. */
+.viz > .stepper, .viz > figcaption { margin-inline: var(--over); }
+@media (max-width: 1000px) { .viz { --room: calc(100vw - 52px); } }
+.viz figcaption { font-size: .92rem; color: var(--muted); }
+
+/* Главное — синее, найденная проблема — жёлтая (правило V6). */
+.key { --c: var(--accent); --c-soft: var(--accent-soft); }
+.warn { --c: var(--warn); --c-soft: var(--warn-soft); }
+
+/* Широкая схема на телефоне прокручивается вбок (правило V14). */
+.wide { overflow-x: auto; overscroll-behavior-x: contain; }
+.wide > svg { min-width: 560px; }
+
+/* ---------- Схема на SVG: фигуры BPMN ---------- */
+.viz svg { display: block; width: 100%; height: auto; }
+.viz svg text { font-family: var(--font); font-size: 14px; fill: var(--text); }
+.viz svg .note { font-size: 13px; fill: var(--muted); }
+.viz svg .lane { font-weight: 600; fill: var(--muted); }
+.viz svg .rule { stroke: var(--line); stroke-width: 1; }
+.viz svg .shape { fill: var(--bg); stroke: var(--text); stroke-width: 1.2; transition: stroke .25s, fill .25s; }
+.viz svg .end .shape { stroke-width: 3; }
+.viz svg .flow { fill: none; stroke: var(--text); stroke-width: 1.2; }
+.viz svg .tip { fill: var(--text); }
+.viz svg .token { fill: var(--accent); }
+.viz svg .warn .shape { stroke: var(--warn); fill: var(--warn-soft); }
+/* Текущая фигура процесса — синяя. */
+.viz svg [data-id].is-now .shape, .viz svg .key .shape { stroke: var(--accent); stroke-width: 2; fill: var(--accent-soft); }
+.viz svg .end[data-id].is-now .shape, .viz svg .end.key .shape { stroke-width: 3; }
+/* Значок людей в круге выпуска: изменение дошло до клиентов. Синеет вместе с фигурой. */
+.viz svg .icon { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+.viz svg [data-id].is-now .icon, .viz svg .key .icon { stroke: var(--accent); }
+
+/* Сравнение подходов: строка — подход, столбец — вопрос. Текущая строка синяя целиком — её видно и при взгляде по столбцам.
+   Узкая таблица в три столбца сжимается, а не уезжает вбок. */
+.wide > table { min-width: 640px; }
+.wide > table:not(:has(th:nth-child(4))) { min-width: 0; }
+.viz td { vertical-align: middle; }
+.viz tr[data-step] > td { transition: color .25s; }
+.viz tr[data-step].is-now > td { color: var(--accent); }
+.viz [data-step].is-now .shape, .viz [data-step].is-now .icon { stroke: var(--accent); }
+.viz .beat { display: flex; align-items: center; gap: 10px; }
+.viz .beat svg { width: 240px; flex: none; }
+.viz tr[data-step] > td:first-child, .viz .beat { white-space: nowrap; }
+/* На телефоне строка сравнения — карточка: имя подхода, под ним ответы с вопросом из заголовка. */
+@media (max-width: 560px) {
+  .wide > table.cmp { min-width: 0; }
+  .cmp, .cmp tbody, .cmp tr, .cmp td { display: block; }
+  .cmp thead { display: none; }
+  .cmp tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .cmp tr:last-child { border-bottom: 0; }
+  .cmp td { padding: 2px 0; border: 0; }
+  .cmp td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .cmp td .beat { margin-top: 4px; }
+  /* Карточки сравнения выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
+  .viz:has(table.cmp) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
+}
+
+/* ---------- Поток со стрелками ---------- */
+.flow { list-style: none; padding: 0; display: flex; gap: 32px; align-items: stretch; }
+.flow > li {
+  position: relative; flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 12px 10px; text-align: center;
+  border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
+  transition: opacity .35s;
+}
+.flow > li.key { border-width: 2px; }
+.flow > li > b { font-size: .95rem; font-weight: 600; line-height: 1.25; }
+.flow > li > small { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+.flow > li + li::before {
+  content: ""; position: absolute; top: 50%; left: -33px; width: 25px; height: 1.25px; background: var(--text);
+}
+.flow > li + li::after {
+  content: ""; position: absolute; top: 50%; left: -9px; margin-top: -4.5px;
+  border-left: 8px solid var(--text); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent;
+}
+@media (max-width: 640px) {
+  .flow { flex-direction: column; gap: 30px; }
+  .flow > li { flex: none; }
+  .flow > li + li::before { top: -31px; left: 50%; width: 1.25px; height: 23px; }
+  .flow > li + li::after {
+    top: -9px; left: 50%; margin: 0 0 0 -4.5px;
+    border-top: 8px solid var(--text); border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-bottom: 0;
+  }
+}
+
+/* ---------- Сцена: чат, ответ модели, вывод тестов, логи ---------- */
+.scene { list-style: none; padding: 0; display: grid; gap: 18px; }
+.scene > li { padding-left: 16px; border-left: 2px solid var(--line); transition: opacity .3s; }
+.scene > li > * + * { margin-top: 8px; }
+.scene .who { font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Слои ---------- */
+.layers { display: grid; gap: 8px; }
+.layer {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; padding: 10px 14px;
+  border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
+  transition: opacity .35s;
+}
+.layer.key { border-width: 2px; }
+.layer > b { flex: none; min-width: 8.5em; font-weight: 600; }
+.layer > span { font-size: .88rem; color: var(--muted); }
+.layers.nest > .layer:nth-child(2) { margin-inline: 14px; }
+.layers.nest > .layer:nth-child(3) { margin-inline: 28px; }
+.layers.nest > .layer:nth-child(4) { margin-inline: 42px; }
+.layers.nest > .layer:nth-child(5) { margin-inline: 56px; }
+
+/* ---------- Лёгкая таблица ---------- */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: .74rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+th:first-child, td:first-child { padding-left: 0; }
+tr:last-child > td { border-bottom: 0; }
+td:first-child { font-weight: 500; }
+
+/* ---------- Пошаговая схема ---------- */
+/* Без JavaScript подписи шагов — нумерованный список под полной схемой. */
+.steps { list-style: decimal; padding-left: 1.6em; font-size: .95rem; }
+.steps > li + li { margin-top: 6px; }
+.steps pre { margin-top: 8px; }
+
+/* Скрипт собирает строку под схемой: одно место для текста и кнопка.
+   Видно только текущее: вывод или шаг. Высота идёт за текстом, пустого места нет;
+   схема и кнопка при этом стоят на месте, сдвигается только то, что ниже. */
+.stepper {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text ctrl";
+  gap: 10px 18px; align-items: start;
+}
+.stepper .slot { grid-area: text; display: grid; }
+.stepper .slot > * { grid-area: 1 / 1; margin: 0; }
+.stepper .steps { display: grid; list-style: none; padding: 0; font-size: 1rem; }
+.stepper .steps > li { grid-area: 1 / 1; margin: 0; }
+.stepper .steps > li:not(.is-now) { display: none; }
+.viz .stepper figcaption { font-size: 1rem; color: var(--text); }
+.viz:not(.is-start) .stepper figcaption { display: none; }
+.stepper .ctrl { grid-area: ctrl; display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.stepper button { border: 0; background: none; color: var(--muted); }
+.stepper .prev { padding: 2px 10px; font-size: 1.1rem; line-height: 1; }
+.stepper .prev:hover { color: var(--text); }
+/* Пока схему не прошли, кнопка тёмная, как «Начать» и «Проверить». Пройдена — тихая, с обводкой. */
+.stepper .next {
+  padding: 5px 14px; border: 1px solid var(--text); border-radius: 8px; background: var(--text); color: var(--bg);
+  font-size: .92rem; font-weight: 500; transition: background .15s, color .15s, border-color .15s, opacity .15s;
+}
+.stepper .next:hover { opacity: .88; }
+.stepper .next.is-quiet { border-color: var(--strong); background: none; color: var(--text); }
+.stepper .next.is-quiet:hover { opacity: 1; background: var(--surface-2); }
+.stepper .next .ar { display: inline-block; }
+.stepper .next.nudge .ar { animation: nudge .7s ease-in-out 2; }
+@keyframes nudge { 50% { transform: translateX(5px); } }
+@media (max-width: 520px) {
+  .stepper { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "ctrl"; }
+  .stepper .ctrl { justify-self: end; }
+}
+
+/* Полосы и сцена: элементы появляются по шагам. На последнем шаге видно всё (правило V5). */
+[data-step] { transition: opacity .35s, visibility .35s; }
+.js [data-stepper]:not(.is-final) .scene > li[data-step]:not(.is-on) { display: none; }
+.js [data-stepper] .scene > li.is-now { border-left-color: var(--accent); }
+.js [data-stepper] .flow > li.is-now, .js [data-stepper] .layer.is-now { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---------- Кнопки ---------- */
+.btn, .done-box button, .quiz button.check, .quiz button.again {
+  display: inline-flex; align-items: center; justify-content: center; padding: 8px 18px; border-radius: 8px;
+  border: 1px solid var(--strong); background: var(--surface); font-size: .9rem; font-weight: 500; text-decoration: none; color: var(--text);
+  transition: background .15s, border-color .15s, opacity .15s;
+}
+.done-box button:hover, .quiz button.again:hover { background: var(--surface-2); }
+.btn, .quiz button.check { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn:hover { opacity: .88; }
+.quiz button.check:disabled { opacity: .4; }
+
+/* ---------- Заглушки ---------- */
+.todo, .viz-todo {
+  padding: 14px 16px; border-radius: var(--r-sm);
+  border: 1.5px dashed var(--muted); background: transparent; color: var(--muted); font-size: .92rem;
+}
+.todo-inline { color: var(--muted); border-bottom: 1.5px dashed var(--muted); }
+.viz-todo dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+.viz-todo dt { font-weight: 700; }
+.viz-todo dd { margin: 0; }
+.viz-todo figcaption { font-style: italic; }
+.stub-note { padding: 12px 16px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); font-size: .92rem; }
+
+/* ---------- Итог ---------- */
+.summary { padding-top: 28px; border-top: 1px solid var(--line); }
+.summary ol { list-style: none; padding: 0; counter-reset: sum; }
+.summary li { position: relative; padding-left: 30px; counter-increment: sum; }
+.summary li + li { margin-top: 10px; }
+.summary li::before {
+  content: counter(sum); position: absolute; left: 0; top: 0;
+  font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.summary li.todo { padding-left: 46px; }
+.summary li.todo::before { left: 16px; top: 14px; }
+
+/* ---------- Тест ---------- */
+.quiz { counter-reset: q; }
+.q { padding-top: 18px; border-top: 1px solid var(--line); }
+.q-text { font-weight: 600; }
+.q-text::before { counter-increment: q; content: counter(q) ". "; color: var(--muted); }
+.q-opts { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px; }
+.q-opts button {
+  width: 100%; text-align: left; padding: 10px 14px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: var(--surface); line-height: 1.4;
+  transition: border-color .15s, background .15s;
+}
+.q-opts button:hover:not(:disabled) { border-color: var(--muted); }
+.q-opts button[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
+.q-opts .is-right > button { border-color: var(--check); background: var(--check-soft); color: var(--text); }
+.q-opts .is-wrong > button { border-color: var(--bad); background: var(--bad-soft); color: var(--text); }
+.why { margin: 6px 2px 4px; font-size: .88rem; color: var(--muted); }
+.js .q-opts li:not(.is-shown) > .why { display: none; }
+.q .check { margin-top: 12px; }
+.quiz-result { padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.quiz-result span { flex: 1 1 14em; font-weight: 500; }
+
+/* ---------- «Пройдено» и навигация ---------- */
+.done-box { text-align: center; }
+.done-box button[aria-pressed="true"] { border-color: var(--text); background: var(--surface-2); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.pager a { display: block; color: var(--text); text-decoration: none; line-height: 1.35; }
+.pager a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pager small { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.pager .next { grid-column: 2; text-align: right; }
+@media (max-width: 520px) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
+
+/* ---------- Оглавление на главной ---------- */
+.hero-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.btn { padding: 11px 26px; font-size: 1rem; }
+.stats { font-size: .9rem; color: var(--muted); }
+.mods { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+.mods > li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.mod-num { padding-top: 15px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-done > .mod-num { color: var(--text); }
+.mod-card { display: block; padding: 14px 0 18px; color: var(--text); text-decoration: none; }
+.mod-card b { display: block; font-size: 1.05rem; line-height: 1.3; transition: color .15s; }
+.mod-card:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.mod-about { display: block; margin-top: 2px; font-size: .9rem; color: var(--muted); }
+.mod-meta { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: .78rem; color: var(--muted); }
+.mod-meta i { flex: 1; max-width: 220px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.mod-meta i b { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--text); transition: width .4s; }
+
+/* ---------- Список уроков на странице модуля ---------- */
+.lesson-list { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+.lesson-list a {
+  display: flex; gap: 12px; align-items: baseline; padding: 12px 0;
+  border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none;
+}
+.lesson-list a:hover .t { text-decoration: underline; text-underline-offset: 3px; }
+.lesson-list .n { flex: none; min-width: 2.4em; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lesson-list .t { flex: 1; }
+.lesson-list .time { flex: none; }
+.lesson-list .is-done .n { color: var(--text); }
+
+/* ---------- Витрина блоков ---------- */
+.kit-item { padding-top: 12px; border-top: 1px solid var(--line); }
+.kit-note { font-size: .92rem; color: var(--muted); }
+.kit-code > summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
+.kit-code pre { margin-top: 8px; padding: 14px; font-size: .78rem; line-height: 1.5; overflow: auto; white-space: pre; overflow-wrap: normal; }
+.kit-code code { background: none; padding: 0; font-size: inherit; }
+
+/* В файле один модуль: витрины блоков нет. */
+.side-foot { display: none; }
+.bar-download {
+  height: 38px; display: inline-flex; align-items: center; padding: 0 12px; flex: none;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  color: var(--text); font-size: .85rem; text-decoration: none; white-space: nowrap;
+}
+.bar-download:hover { background: var(--surface-2); }
+.bar-download .short { display: none; }
+/* На телефоне шапке не хватает места: вместо прогресса — кнопка «Скачать». */
+@media (max-width: 520px) {
+  .bar:has(.bar-download) .bar-progress { display: none; }
+  .bar-download { padding: 0 10px; }
+  .bar-download .long { display: none; }
+  .bar-download .short { display: inline; }
+}
+</style>
+<script>/* Ставит тему до отрисовки страницы, чтобы экран не мигал. */
+(function () {
+  var root = document.documentElement;
+  root.classList.add("js");
+  var theme = null;
+  try { theme = localStorage.getItem("aipdlc.theme"); } catch (e) {}
+  if (theme !== "light" && theme !== "dark") {
+    theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  root.dataset.theme = theme;
+})();
+</script>
+</head>
+<body>
+<script>window.COURSE = {"title":"AI-driven PDLC и E-shape инженер","short":"AI-driven PDLC","modules":[{"id":"m2","title":"Постановка задачи агенту","about":"Когда хватит одной фразы, а когда задачу агенту нужно описать подробно.","lessons":[{"id":"2-1","title":"Быстрый и управляемый режим","min":10,"status":"ready"},{"id":"2-2","title":"Бизнес-намерение, пакет намерения и исполняемое намерение","min":10,"status":"ready"},{"id":"2-3","title":"Пакет намерения одного изменения","min":10,"status":"ready"}]}]};</script>
+<script>
+(function () {
+  var PAGES = {"m2":{"key":"m2","title":"Модуль 2. Постановка задачи агенту — AI-driven PDLC","page":"module","id":"m2","status":"ready","html":"\n\n\u003cmain class=\"module\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 2\u003c/p>\n    \u003ch1>Постановка задачи агенту\u003c/h1>\n    \u003cp class=\"lead\">Когда хватит одной фразы, а когда задачу агенту нужно описать подробно.\u003c/p>\n  \u003c/header>\n\n  \u003csection>\n    \u003cp>В модуле 1 модель готовила черновики, а ты их проверял. Теперь работу в проекте делает агент — модель, которая сама читает файлы, меняет код и запускает тесты.\u003c/p>\n    \u003cp>Ты делаешь сервис онлайн-записи, и вечером агент присылает экран, где клиент сам отменяет свою запись. Выглядит готовым, но что с ним делать: показать на встрече и выбросить или оставить в сервисе? И как понять, что агент сделал то, что нужно?\u003c/p>\n    \u003cp>После модуля ты выберешь, как работать с агентом над задачей, и опишешь одно изменение так, чтобы результат можно было проверить.\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz\">\n    \u003col class=\"flow\">\n      \u003cli>\u003cb>Режим работы\u003c/b>\u003csmall>урок 2.1 · выбросят черновик или оставят в сервисе\u003c/small>\u003c/li>\n      \u003cli>\u003cb>Три уровня задачи\u003c/b>\u003csmall>урок 2.2 · что должно стать лучше и как это проверить\u003c/small>\u003c/li>\n      \u003cli>\u003cb>Пакет намерения\u003c/b>\u003csmall>урок 2.3 · что написать агенту про одно изменение\u003c/small>\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Сначала выбираешь режим, потом отделяешь улучшение от одного изменения и описываешь это изменение для агента.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection>\n    \u003ch2>Уроки\u003c/h2>\n    \u003col class=\"lesson-list\" data-lessons=\"m2\">\u003c/ol>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"2-1":{"key":"2-1","title":"2.1. Быстрый и управляемый режим — AI-driven PDLC","page":"lesson","id":"2-1","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 2 · Урок 2.1\u003c/p>\n    \u003ch1>Быстрый и управляемый режим\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> по задаче выбрать режим работы с агентом и объяснить выбор.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Ты делаешь сервис онлайн-записи: команда хочет, чтобы клиент сам отменял свою запись. Сначала идею покажут на встрече, и ты просишь агента сделать к ней экран отмены. Агент — модель, которая сама работает в проекте: читает файлы, меняет код, запускает тесты.\u003c/p>\n    \u003cp>К вечеру экран готов и выглядит законченным: кнопки нажимаются, окно подтверждения открывается.\u003c/p>\n    \u003cp>Коллега спрашивает: экран только покажут на встрече или потом оставят в сервисе? От ответа зависит, как дальше работать с агентом.\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003csvg viewBox=\"0 0 680 206\" role=\"img\">\n        \u003ctitle>Команда выбирает режим для задачи. Ромб «Останется в сервисе?»: нет — быстрый режим. Да — ромб «Ясно, что нужно?»: да — управляемый режим, нет — переход: черновик, потом управляемый режим.\u003c/title>\n        \u003cdefs>\u003cmarker id=\"tip-mode\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n        \u003ctext class=\"lane\" x=\"30\" y=\"14\">Команда\u003c/text>\n\n        \u003cpath class=\"flow\" data-id=\"f0\" d=\"M72 60H150\" marker-end=\"url(#tip-mode)\"/>\n        \u003cpath class=\"flow\" data-id=\"f1\" d=\"M194 60H338\" marker-end=\"url(#tip-mode)\"/>\n        \u003cpath class=\"flow\" data-id=\"fq\" d=\"M172 82V190H588\" marker-end=\"url(#tip-mode)\"/>\n        \u003cpath class=\"flow\" data-id=\"fm\" d=\"M382 60H588\" marker-end=\"url(#tip-mode)\"/>\n        \u003cpath class=\"flow\" data-id=\"ft\" d=\"M360 82V125H588\" marker-end=\"url(#tip-mode)\"/>\n        \u003ctext class=\"note\" x=\"204\" y=\"52\">да\u003c/text>\n        \u003ctext class=\"note\" x=\"180\" y=\"102\">нет\u003c/text>\n        \u003ctext class=\"note\" x=\"392\" y=\"52\">да\u003c/text>\n        \u003ctext class=\"note\" x=\"352\" y=\"102\" text-anchor=\"end\">нет\u003c/text>\n        \u003ctext class=\"note\" x=\"578\" y=\"52\" text-anchor=\"end\">управляемый режим\u003c/text>\n        \u003ctext class=\"note\" x=\"578\" y=\"117\" text-anchor=\"end\">переход: черновик → управляемый\u003c/text>\n        \u003ctext class=\"note\" x=\"578\" y=\"182\" text-anchor=\"end\">быстрый режим\u003c/text>\n\n        \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"60\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"60\" y=\"90\" text-anchor=\"middle\">задача\u003c/text>\u003c/g>\n        \u003cg class=\"gate\" data-id=\"g1\">\u003cpath class=\"shape\" d=\"M172 38L194 60L172 82L150 60Z\"/>\u003ctext class=\"note\" x=\"172\" y=\"28\" text-anchor=\"middle\">Останется в сервисе?\u003c/text>\u003c/g>\n        \u003cg class=\"gate\" data-id=\"g2\">\u003cpath class=\"shape\" d=\"M360 38L382 60L360 82L338 60Z\"/>\u003ctext class=\"note\" x=\"360\" y=\"28\" text-anchor=\"middle\">Ясно, что нужно?\u003c/text>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"em\">\u003ccircle class=\"shape\" cx=\"600\" cy=\"60\" r=\"12\"/>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"et\">\u003ccircle class=\"shape\" cx=\"600\" cy=\"125\" r=\"12\"/>\u003c/g>\n        \u003cg class=\"event end\" data-id=\"eq\">\u003ccircle class=\"shape\" cx=\"600\" cy=\"190\" r=\"12\"/>\u003c/g>\n      \u003c/svg>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli data-at=\"g1\" data-go=\"f0\">Задача — экран отмены. Первый вопрос: останется ли он в сервисе после встречи?\u003c/li>\n      \u003cli data-at=\"eq\" data-go=\"g1 fq\">Если экран отмены нужен только для встречи и потом его выбросят, это быстрый режим: агент делает черновик, ты смотришь и уточняешь запрос.\u003c/li>\n      \u003cli data-at=\"em\" data-go=\"f0 g1 f1 g2 fm\">Другой пример — рефакторинг кода, который хранит записи: он останется в сервисе, и команда заранее знает, каким должен стать код. Это управляемый режим: сначала команда проясняет задачу, потом агент пишет код.\u003c/li>\n      \u003cli data-at=\"et\" data-go=\"f0 g1 f1 g2 ft\">Если экран отмены оставят в сервисе, но как клиент будет отменять запись, ещё не решили, это переход: сначала черновик, потом управляемый режим.\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Режим выбирают по тому, что станет с результатом и ясно ли, что нужно.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>Фаза не выбирает режим\u003c/h2>\n    \u003cp>В уроке 1.2 работа шла по фазам. Экран отмены агент делал на реализации: писал код. Может быть, режим подскажет фаза?\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Задача\u003c/th>\u003cth>Фаза\u003c/th>\u003cth>Что станет с результатом\u003c/th>\u003cth>Режим\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr>\u003ctd>Экран отмены для встречи\u003c/td>\u003ctd data-label=\"Фаза\">реализация\u003c/td>\u003ctd data-label=\"Что станет с результатом\">выбросят после встречи\u003c/td>\u003ctd data-label=\"Режим\">быстрый\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Рефакторинг кода, который хранит записи\u003c/td>\u003ctd data-label=\"Фаза\">реализация\u003c/td>\u003ctd data-label=\"Что станет с результатом\">останется, команда сопровождает\u003c/td>\u003ctd data-label=\"Режим\">управляемый\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003cfigcaption>Фаза говорит, где сейчас работа, а режим — как на этой фазе работать с агентом.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Режим меняет, как подробно ставить задачу агенту, но не кто за неё отвечает. В любом режиме человек ставит цель, даёт агенту нужные сведения о сервисе, задаёт ограничения и проверяет результат.\u003c/p>\n    \u003cp>Экран из начала урока агент сделал по короткому запросу. Как шла эта работа?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Быстрый режим: смотреть и уточнять\u003c/h2>\n    \u003cp>Требований ты не писал. По короткому запросу агент сделал прототип — черновик экрана, который можно запустить.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: человек и агент. Человек пишет запрос, агент делает прототип, человек смотрит прототип. Ромб «Годится для встречи?»: нет — человек снова пишет запрос, да — экран готов к встрече.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-fast\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Человек\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Агент\u003c/text>\n\n          \u003cpath class=\"flow\" data-id=\"f0\" d=\"M82 60H100\" marker-end=\"url(#tip-fast)\"/>\n          \u003cpath class=\"flow\" data-id=\"f1\" d=\"M220 60H250V132\" marker-end=\"url(#tip-fast)\"/>\n          \u003cpath class=\"flow\" data-id=\"f2\" d=\"M325 155H425V83\" marker-end=\"url(#tip-fast)\"/>\n          \u003cpath class=\"flow\" data-id=\"f3\" d=\"M500 60H518\" marker-end=\"url(#tip-fast)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy\" d=\"M562 60H598\" marker-end=\"url(#tip-fast)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn\" d=\"M540 38V16H160V37\" marker-end=\"url(#tip-fast)\"/>\n          \u003ctext class=\"note\" x=\"570\" y=\"55\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"532\" y=\"31\" text-anchor=\"end\">нет\u003c/text>\n\n          \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"70\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"70\" y=\"90\" text-anchor=\"middle\">задача\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"t1\">\u003crect class=\"shape\" x=\"100\" y=\"37\" width=\"120\" height=\"46\" rx=\"8\"/>\u003ctext x=\"160\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Пишет запрос\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"t2\">\u003crect class=\"shape\" x=\"175\" y=\"132\" width=\"150\" height=\"46\" rx=\"8\"/>\u003ctext x=\"250\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Делает прототип\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"t3\">\u003crect class=\"shape\" x=\"350\" y=\"37\" width=\"150\" height=\"46\" rx=\"8\"/>\u003ctext x=\"425\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">Смотрит прототип\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g\">\u003cpath class=\"shape\" d=\"M540 38L562 60L540 82L518 60Z\"/>\u003ctext class=\"note\" x=\"540\" y=\"102\" text-anchor=\"middle\">Годится для встречи?\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"610\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"610\" y=\"30\" text-anchor=\"middle\">готов к встрече\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli data-at=\"t1\" data-go=\"f0\">Ты пишешь агенту короткий запрос, без требований.\n          \u003cpre>Сделай экран отмены записи.\nПокажем идею на встрече.\u003c/pre>\u003c/li>\n        \u003cli data-at=\"t2\" data-go=\"f1\">Агент делает прототип: список записей клиента, кнопка «Отменить», окно подтверждения.\u003c/li>\n        \u003cli data-at=\"t3\" data-go=\"f2\">Ты отменяешь в прототипе запись на 14:00, как это сделал бы клиент.\n          \u003cpre>Отменить запись на 14:00?  Да\n\u003cmark>экран пустой\u003c/mark>\u003c/pre>\u003c/li>\n        \u003cli data-at=\"t1\" data-go=\"f3 g fn\">Экран пустой, и непонятно, отменена ли запись. Для встречи прототип не годится, ты уточняешь запрос.\n          \u003cpre>После отмены покажи клиенту: «Запись на 14:00 отменена».\u003c/pre>\u003c/li>\n        \u003cli data-at=\"e\" data-go=\"f1 t2 f2 t3 f3 g fy\">Агент переделывает прототип, ты смотришь снова. Теперь ясно, что видит клиент, и экран готов к встрече.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Прототип готов к встрече, когда по нему видно, что увидит клиент.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Быстрый режим\u003c/b> (vibe coding) — работа короткими кругами: агент делает черновик, человек смотрит и уточняет запрос.\u003c/aside>\n    \u003cp>Так делают:\u003c/p>\n    \u003cul>\n      \u003cli>прототипы и демонстрации для встреч;\u003c/li>\n      \u003cli>одноразовые скрипты, чтобы что-то проверить;\u003c/li>\n      \u003cli>черновые экраны.\u003c/li>\n    \u003c/ul>\n    \u003cp>Быстрый режим берут не ради скорости: сам черновик в сервис не пойдёт, он нужен, чтобы проверить идею. Поэтому он может быть временным и неаккуратным.\u003c/p>\n    \u003cp>Допустим, на встрече экран понравился, и его решили оставить в сервисе. Прототип выглядит готовым. Можно ли взять его как есть?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Управляемый режим: сначала прояснить задачу\u003c/h2>\n    \u003cp>Прототип как есть в сервис не берут: требований у него не было, теста и тестировщика — тоже. А сопровождать экран будет команда. Прежде чем агент возьмётся за экран для сервиса, команда отвечает на четыре вопроса. Так работают со всем, что останется в сервисе: с бизнес-логикой, рефакторингом, внешней интеграцией.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"table-wrap\">\n        \u003ctable>\n          \u003cthead>\u003ctr>\u003cth>Вопрос до кода\u003c/th>\u003cth>Ответ для экрана отмены\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr>\u003ctd>Какой результат нужен?\u003c/td>\u003ctd>Клиент сам отменяет свою запись\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Какие ограничения соблюдать?\u003c/td>\u003ctd>Без новых зависимостей, другие экраны не меняем\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Как проверим результат?\u003c/td>\u003ctd>Тест отмены и проверка тестировщика\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>По какому признаку задача решена?\u003c/td>\u003ctd>Слот свободен, видно «Запись на 14:00 отменена»\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003cfigcaption>Ещё до того, как агент берётся за экран для сервиса, команда знает, какой экран нужен и как его примут.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Управляемый режим\u003c/b> (agentic coding) — работа, где задачу проясняют до кода: результат, ограничения и проверка известны заранее.\u003c/aside>\n    \u003cp>Прояснить задачу дольше, чем сделать черновик. Зато результат понятнее: его проще повторить и есть с чем сравнить — с ответами из таблицы. Как записать эти ответы для агента, разберём в уроках 2.2 и 2.3.\u003c/p>\n    \u003cp>Экран решили оставить. Зачем тогда был прототип — почему не начать сразу в управляемом режиме?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Переход: черновик, потом управляемый режим\u003c/h2>\n    \u003cp>До прототипа команда не знала, что клиент увидит после отмены, и на четыре вопроса ответить не могла. Прототип показал: нужна строка «Запись на 14:00 отменена». Только тогда команда ответила на вопросы из таблицы выше. Потом агент дорабатывает тот же экран по этим ответам, а тестировщик его проверяет.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003col class=\"flow\">\n        \u003cli>\u003cb>Черновик\u003c/b>\u003csmall>быстрый режим\u003c/small>\u003c/li>\n        \u003cli>\u003cb>Требования\u003c/b>\u003csmall>ответы на четыре вопроса\u003c/small>\u003c/li>\n        \u003cli>\u003cb>Доработка\u003c/b>\u003csmall>агент по требованиям\u003c/small>\u003c/li>\n        \u003cli class=\"key\">\u003cb>Проверка\u003c/b>\u003csmall>тест и тестировщик\u003c/small>\u003c/li>\n        \u003cli>\u003cb>В сервис\u003c/b>\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Что начали черновиком, попадает в сервис только после требований, доработки и проверки.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Переход\u003c/b> — путь, где черновик из быстрого режима потом проводят через управляемый режим.\u003c/aside>\n    \u003cp>Теперь можно ответить коллеге из начала урока. Если экран нужен только для встречи, это прототип быстрого режима, и после встречи его выбросят. Если экран оставят, прототип — первый шаг перехода.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Режим ты выбираешь не по фазе, а по двум вопросам: останется ли результат в сервисе и ясно ли, что нужно.\u003c/li>\n      \u003cli>Черновик для встречи ты делаешь в быстром режиме и в сервис как есть не берёшь.\u003c/li>\n      \u003cli>Экран отмены, который оставят в сервисе, ты проводишь через переход: черновик, требования, доработка, проверка.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Агент пишет одноразовый скрипт: проверить, правда ли клиенты чаще отменяют утренние записи. Какой режим взять, если потом скрипт удалят?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Управляемый: сначала требования и проверка, потом код.\u003c/button>\u003cp class=\"why\">Скрипт удалят: хватит сказать агенту, что проверить, и посмотреть, что покажет скрипт.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Быстрый: агент делает черновик, ты смотришь результат.\u003c/button>\u003cp class=\"why\">Результат не останется в сервисе, поэтому хватит черновика.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Переход: черновик, потом управляемый режим.\u003c/button>\u003cp class=\"why\">Переход нужен, когда удачный результат оставят, а этот скрипт удалят.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Команда переделывает код, который хранит записи, и будет его сопровождать. Каким код должен стать, уже известно: какой режим взять?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Управляемый: до кода ответить на четыре вопроса.\u003c/button>\u003cp class=\"why\">Код останется в сервисе, поэтому задачу проясняют до кода.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Быстрый: агент напишет код, ты посмотришь.\u003c/button>\u003cp class=\"why\">Код хранения записей останется в сервисе, а черновик без требований и проверки для этого не годится.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Переход: сначала черновик, потом управляемый режим.\u003c/button>\u003cp class=\"why\">Каким должен стать код, уже известно, поэтому черновик для поиска идеи не нужен.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Агент пишет скрипт с новым расчётом свободных слотов, как считать — пока не решили. Если расчёт окажется верным, его перенесут в сервис: какой режим взять?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Быстрый: удачный скрипт переносят в сервис как есть.\u003c/button>\u003cp class=\"why\">Черновик в сервис без проверки не переносят.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Управляемый: записать требования до первого черновика.\u003c/button>\u003cp class=\"why\">Пока расчёт не проверен, команда не знает, какие требования записать.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Переход: черновик, потом требования, ограничения и проверка.\u003c/button>\u003cp class=\"why\">Скрипт проверяет идею, а удачный расчёт доводят в управляемом режиме.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Коллега говорит: «Экран отмены на реализации, значит, режим управляемый». Что ты ответишь?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Да: на реализации агент пишет код для сервиса.\u003c/button>\u003cp class=\"why\">Агент пишет код и для прототипа, а режим зависит от того, что станет с результатом.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Нет: режим зависит от того, что станет с экраном.\u003c/button>\u003cp class=\"why\">Фаза говорит, где сейчас работа, а режим выбирают по результату.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Нет: на реализации работают в быстром режиме.\u003c/button>\u003cp class=\"why\">На одной фазе бывают разные режимы: фаза режим не выбирает.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"2-2":{"key":"2-2","title":"2.2. Бизнес-намерение, пакет намерения и исполняемое намерение — AI-driven PDLC","page":"lesson","id":"2-2","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 2 · Урок 2.2\u003c/p>\n    \u003ch1>Бизнес-намерение, пакет намерения и исполняемое намерение\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> отличить улучшение, которое нужно команде, от задачи для агента и сказать, чего в задаче не хватает для проверки.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Ты делаешь сервис онлайн-записи, и в нём сбой из урока 1.2: двойная запись, два клиента на одном слоте. Там команда не взяла черновик исправления сразу, а сначала договорилась о критерии. Допустим, на этот раз критерия нет, и в бэклоге стоят две строки: «починить двойную запись» и «добавить отмену».\u003c/p>\n    \u003cp>Ты отдаёшь обе строки агенту. К вечеру он закрывает обе задачи: код готов, все тесты прошли. Заказчик спрашивает: как мы узнаем, что двойных записей стало меньше?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003ctable class=\"cmp\">\n        \u003cthead>\u003ctr>\u003cth>Что это\u003c/th>\u003cth>Пример\u003c/th>\u003cth>Что сказано\u003c/th>\u003cth>Чем проверить\u003c/th>\u003c/tr>\u003c/thead>\n        \u003ctbody>\n          \u003ctr data-step=\"1\">\u003ctd>Действие\u003c/td>\u003ctd data-label=\"Пример\">«Починить двойную запись»\u003c/td>\u003ctd data-label=\"Что сказано\">только что сделать\u003c/td>\u003ctd data-label=\"Чем проверить\">улучшение проверить нечем\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"2\">\u003ctd>Бизнес-намерение\u003c/td>\u003ctd data-label=\"Пример\">«За квартал сократить число двойных записей вдвое»\u003c/td>\u003ctd data-label=\"Что сказано\">что станет лучше и как увидеть\u003c/td>\u003ctd data-label=\"Чем проверить\">двойные записи за квартал до и после выпуска\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"3\">\u003ctd>Пакет намерения\u003c/td>\u003ctd data-label=\"Пример\">критерий «на слот одна запись» и другие части\u003c/td>\u003ctd data-label=\"Что сказано\">одно изменение, его рамки и как принять\u003c/td>\u003ctd data-label=\"Чем проверить\">сверить результат с критерием приёмки\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"4\">\u003ctd>Исполняемое намерение\u003c/td>\u003ctd data-label=\"Пример\">«Слот свободен, двое записываются одновременно — одна запись»\u003c/td>\u003ctd data-label=\"Что сказано\">ещё и как запустить проверку\u003c/td>\u003ctd data-label=\"Чем проверить\">запустить сценарий\u003c/td>\u003c/tr>\n        \u003c/tbody>\n      \u003c/table>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli>Действие говорит только, что сделать. Агент закроет задачу, но стало ли двойных записей меньше, из неё не узнать.\u003c/li>\n      \u003cli>Бизнес-намерение называет улучшение и признак, по которому его видно: число двойных записей в логах за квартал до и после выпуска.\u003c/li>\n      \u003cli>Пакет намерения описывает для агента одно изменение в коде — часть улучшения. В нём пять частей: цель, ограничения, контекст — сведения о сервисе, пример и критерий приёмки. Результат сверяют с критерием приёмки — признаком, записанным заранее.\u003c/li>\n      \u003cli>Исполняемое намерение — тот же пакет со сценарием проверки. Сценарий запускают, и он показывает, совпал ли результат с ожидаемым.\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>По действию не проверить, стало ли лучше, а каждый следующий текст говорит, чем проверить результат.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>Действие не говорит, что улучшится\u003c/h2>\n    \u003cp>Две строки из бэклога — тоже только действия: агент закрыл оба пункта, а двойных записей может не стать меньше. Чтобы ответить заказчику, нужна другая формулировка — про улучшение, которое можно увидеть:\u003c/p>\n    \u003caside class=\"example\">\n      \u003cpre>Что изменить:      сервис записывает двух клиентов на один слот\nПочему сейчас:     двойная запись повторяется в логах\nЧто станет лучше:  \u003cb>за квартал сократить число двойных записей вдвое\u003c/b>\nКак увидим:        сравним логи за квартал до и за квартал после выпуска\nРамки и риски:     запись на свободный слот не должна сломаться\u003c/pre>\n    \u003c/aside>\n    \u003caside class=\"term\">\u003cb>Бизнес-намерение\u003c/b> — улучшение в продукте, которое команда хочет получить и может наблюдать.\u003c/aside>\n    \u003cp>Признак «вдвое меньше двойных записей» — критерий успеха всего улучшения: по нему сравнивают «до» и «после». Не каждое улучшение видит клиент. Надёжность видна по числу сбоев, безопасность — по снижению риска, внутренний процесс — по тому, насколько ровно и предсказуемо он идёт. Признак можно посчитать: долю, число, время.\u003c/p>\n    \u003cp>Но такое улучшение целиком агенту не поручают: по нему не понять, что менять в коде. Что тогда ему отдать?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Агенту отдают одно изменение\u003c/h2>\n    \u003cp>Улучшение «вдвое меньше двойных записей» может потребовать нескольких изменений в коде. Агенту отдают одно из них. Строку бэклога для этого расписывают так:\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Строка бэклога\">\u003cp>Починить двойную запись.\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Одно изменение для агента\">\n          \u003cp>\u003cb>Цель:\u003c/b> вторая запись на занятый слот не создаётся.\u003c/p>\n          \u003cp>\u003cb>Ограничения:\u003c/b> без новых зависимостей, формат ответа сервиса не меняем.\u003c/p>\n          \u003cp>\u003cb>Контекст:\u003c/b> сервис хранит, какой клиент записан на каждый слот.\u003c/p>\n          \u003cp>\u003cb>Пример:\u003c/b> логи из урока 1.2 — в 10:02:15 на слот 14:00 записаны клиенты 311 и 548.\u003c/p>\n          \u003cp>\u003cb>Критерий приёмки:\u003c/b> на слот одна запись, второй клиент видит «Слот уже занят».\u003c/p>\n        \u003c/div>\n      \u003c/div>\n      \u003cfigcaption>Строка называет только действие, а описание для агента говорит, что сделать, в каких рамках и как принять результат.\u003c/figcaption>\n    \u003c/figure>\n    \u003caside class=\"term\">\u003cb>Пакет намерения\u003c/b> — описание одного изменения для агента: цель, ограничения, контекст, примеры, критерии приёмки.\u003c/aside>\n    \u003cp>Основа пакета — цель, ограничения и критерий приёмки. Одних ограничений мало: из запрета «без новых зависимостей» агент не поймёт, ради какого результата работает. Контекст и пример уточняют цель. Без примера агент может проверить две записи по очереди и пропустить сбой, когда клиенты записываются одновременно.\u003c/p>\n    \u003caside class=\"term\">\u003cb>Контекст\u003c/b> — сведения о проекте, которые агент получает вместе с задачей.\u003c/aside>\n    \u003cp>Пакет собирают до того, как агент пишет код. Весь репозиторий агенту не нужен: в пакете явно пишут то, что влияет на задачу, например как сервис хранит записи.\u003c/p>\n    \u003cp>Теперь у задачи два признака: «вдвое меньше двойных записей» и «на слот одна запись». Зачем два?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Зачем задаче два признака\u003c/h2>\n    \u003cp>В уроке 1.2 признак «на слот одна запись, второй клиент видит „Слот уже занят“» команда назвала критерием успеха. Это признак одного изменения, и в пакете для агента его называют критерием приёмки: по нему принимают или отклоняют код агента. А критерий успеха всего улучшения — вдвое меньше двойных записей.\u003c/p>\n    \u003caside class=\"term\">\u003cb>Критерий приёмки\u003c/b> — признак, по которому результат одного изменения принимают или отклоняют.\u003c/aside>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"wide\">\n        \u003ctable class=\"cmp\">\n          \u003cthead>\u003ctr>\u003cth>Что сравниваем\u003c/th>\u003cth>Бизнес-намерение\u003c/th>\u003cth>Пакет намерения\u003c/th>\u003c/tr>\u003c/thead>\n          \u003ctbody>\n            \u003ctr>\u003ctd>Что описывает\u003c/td>\u003ctd data-label=\"Бизнес-намерение\">улучшение в продукте\u003c/td>\u003ctd data-label=\"Пакет намерения\">одно изменение для агента\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Признак\u003c/td>\u003ctd data-label=\"Бизнес-намерение\">критерий успеха: вдвое меньше двойных записей\u003c/td>\u003ctd data-label=\"Пакет намерения\">критерий приёмки: на слот одна запись\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Когда проверяют\u003c/td>\u003ctd data-label=\"Бизнес-намерение\">после выпуска, по логам за квартал\u003c/td>\u003ctd data-label=\"Пакет намерения\">когда агент вернул код\u003c/td>\u003c/tr>\n            \u003ctr>\u003ctd>Ограничения\u003c/td>\u003ctd data-label=\"Бизнес-намерение\">риски для продукта\u003c/td>\u003ctd data-label=\"Пакет намерения\">стек, зависимости, формат ответа\u003c/td>\u003c/tr>\n          \u003c/tbody>\n        \u003c/table>\n      \u003c/div>\n      \u003cfigcaption>Критерий успеха проверяют на продукте, а критерий приёмки — на коде агента.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Критерий приёмки пока записан текстом. Человек его понимает, но запустить такой текст как проверку нельзя.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Критерий становится проверкой, которую запускают\u003c/h2>\n    \u003cp>Чтобы проверку можно было запустить, критерий приёмки переписывают сценарием. В сценарии три части: исходное состояние, действие и ожидаемый результат.\u003c/p>\n    \u003caside class=\"example\" data-label=\"Сценарий проверки\">\n      \u003cpre>Исходное состояние:  слот 14:00 свободен\nДействие:            клиенты 311 и 548 записываются одновременно\nОжидаемый результат: на 14:00 одна запись,\n                     второй клиент видит «Слот уже занят»\u003c/pre>\n    \u003c/aside>\n    \u003cp>По этим трём частям агент пишет автотест: он готовит свободный слот, одновременно отправляет два запроса и проверяет оба ответа. Отличие от тестов из начала урока: сценарий пишут по критерию приёмки, о котором договорилась команда.\u003c/p>\n    \u003caside class=\"term\">\u003cb>Исполняемое намерение\u003c/b> — пакет намерения со сценариями проверки, которые можно запустить.\u003c/aside>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 222\" role=\"img\">\n          \u003ctitle>Две дорожки: сценарий и агент. Сценарий готовит свободный слот, отправляет два запроса и проверяет: одна запись? Да — проверка пройдена. Нет — агент исправляет код, и сценарий запускают с начала: снова готовит свободный слот.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-run\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n          \u003cline class=\"rule\" x1=\"30\" y1=\"112.5\" x2=\"650\" y2=\"112.5\"/>\n          \u003ctext class=\"lane\" x=\"30\" y=\"22\">Сценарий\u003c/text>\n          \u003ctext class=\"lane\" x=\"30\" y=\"134\">Агент\u003c/text>\n\n          \u003cpath class=\"flow\" data-id=\"f0\" d=\"M72 60H100\" marker-end=\"url(#tip-run)\"/>\n          \u003cpath class=\"flow\" data-id=\"fa\" d=\"M230 60H270\" marker-end=\"url(#tip-run)\"/>\n          \u003cpath class=\"flow\" data-id=\"f1\" d=\"M400 60H448\" marker-end=\"url(#tip-run)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy\" d=\"M492 60H578\" marker-end=\"url(#tip-run)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn\" d=\"M470 82V132\" marker-end=\"url(#tip-run)\"/>\n          \u003cpath class=\"flow\" data-id=\"fb\" d=\"M400 155H165V83\" marker-end=\"url(#tip-run)\"/>\n          \u003ctext class=\"note\" x=\"502\" y=\"52\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"478\" y=\"100\">нет\u003c/text>\n\n          \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"60\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"60\" y=\"90\" text-anchor=\"middle\">код готов\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"t0\">\u003crect class=\"shape\" x=\"100\" y=\"37\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"165\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Готовит\u003c/text>\u003ctext x=\"165\" y=\"70\" text-anchor=\"middle\" dominant-baseline=\"central\">свободный слот\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"t\">\u003crect class=\"shape\" x=\"270\" y=\"37\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"335\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"central\">Отправляет\u003c/text>\u003ctext x=\"335\" y=\"70\" text-anchor=\"middle\" dominant-baseline=\"central\">два запроса\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g\">\u003cpath class=\"shape\" d=\"M470 38L492 60L470 82L448 60Z\"/>\u003ctext class=\"note\" x=\"470\" y=\"28\" text-anchor=\"middle\">Одна запись?\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"e\">\u003ccircle class=\"shape\" cx=\"590\" cy=\"60\" r=\"12\"/>\u003ctext class=\"note\" x=\"590\" y=\"90\" text-anchor=\"middle\">проверка пройдена\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"fix\">\u003crect class=\"shape\" x=\"400\" y=\"132\" width=\"140\" height=\"46\" rx=\"8\"/>\u003ctext x=\"470\" y=\"155\" text-anchor=\"middle\" dominant-baseline=\"central\">Исправляет код\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli data-at=\"t0\" data-go=\"f0\">Агент написал код и запускает сценарий. Сценарий начинает с исходного состояния: слот 14:00 свободен.\u003c/li>\n        \u003cli data-at=\"t\" data-go=\"fa\">Сценарий одновременно отправляет два запроса: клиенты 311 и 548 записываются на 14:00.\u003c/li>\n        \u003cli data-at=\"g\" data-go=\"f1\">Сценарий сравнивает результат с ожидаемым: одна запись, второй клиент видит «Слот уже занят». В первом запуске записей две.\n          \u003cpre>записей на 14:00 — 2, ожидалась 1\nклиент 548  запись подтверждена\n\u003cmark>сценарий не пройден\u003c/mark>\u003c/pre>\u003c/li>\n        \u003cli data-at=\"fix\" data-go=\"g fn\">Сценарий не пройден, поэтому агент исправляет код.\u003c/li>\n        \u003cli data-at=\"e\" data-go=\"fb t0 fa t f1 g fy\">Агент запускает сценарий с начала: слот снова свободен, снова два запроса. Теперь на 14:00 одна запись, второй клиент увидел «Слот уже занят».\n          \u003cpre>клиент 311  запись подтверждена\nклиент 548  «Слот уже занят»\nзаписей на 14:00 — 1\u003c/pre>\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Сценарий показывает, выполнен ли критерий приёмки, а принять код решает человек.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Теперь можно ответить заказчику. Что изменение сделано, как договорились, покажет сценарий. Стало ли двойных записей вдвое меньше, покажет сравнение логов за квартал до выпуска и за квартал после.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Стало ли двойных записей меньше, покажет признак из бизнес-намерения: их число в логах за квартал до и после выпуска.\u003c/li>\n      \u003cli>Агенту ты отдаёшь не строку бэклога, а пакет одного изменения с критерием приёмки.\u003c/li>\n      \u003cli>Критерий приёмки ты переписываешь сценарием, чтобы проверку можно было запустить.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Команда делает поиск записи по имени клиента. Какая формулировка — бизнес-намерение?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Добавить поиск и показать историю записей клиента.\u003c/button>\u003cp class=\"why\">Это список действий: что станет лучше, в нём не сказано.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Сократить поиск записи с минуты до десяти секунд.\u003c/button>\u003cp class=\"why\">Улучшение названо, и его видно: время поиска можно сравнить до и после.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Доделать поиск записи до конца итерации.\u003c/button>\u003cp class=\"why\">Срок есть, но это действие: улучшения и признака нет.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Команда хочет, чтобы запись в сервисе реже давала сбой. По какому признаку будет видно, что стало лучше?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Агент закрыл все задачи про сбои.\u003c/button>\u003cp class=\"why\">Закрытые задачи — это действия, улучшения по ним не видно.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Код записи переписан по новым правилам.\u003c/button>\u003cp class=\"why\">Переписанный код — тоже действие: стало ли надёжнее, по нему не видно.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Сбоев записи за месяц стало меньше.\u003c/button>\u003cp class=\"why\">Число сбоев можно сравнить до и после изменения.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Агенту дали цель «вторая запись на занятый слот не создаётся» и запрет на новые зависимости. Чего не хватает до пакета намерения?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Контекста, примеров и критерия приёмки.\u003c/button>\u003cp class=\"why\">Цель и ограничения есть, а трёх других частей пакета нет.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Бизнес-намерения с признаком за квартал.\u003c/button>\u003cp class=\"why\">Бизнес-намерение говорит, ради чего работа, но частью пакета не считается.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Сценария, который можно запустить.\u003c/button>\u003cp class=\"why\">Сценарий нужен исполняемому намерению, а сначала нужен сам пакет.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">В пакете есть критерий приёмки «на слот одна запись». Что превратит пакет в исполняемое намерение?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Подробнее расписать критерий, с текстом сообщения.\u003c/button>\u003cp class=\"why\">Текст станет точнее, но запустить его как проверку нельзя.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Сценарий для автотеста: слот свободен, двое записываются, одна запись.\u003c/button>\u003cp class=\"why\">По сценарию агент пишет автотест, и проверку можно запустить.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Ответ агента, что критерий выполнен.\u003c/button>\u003cp class=\"why\">Ответ агента — тоже текст, а проверку даёт запуск сценария.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"},"2-3":{"key":"2-3","title":"2.3. Пакет намерения одного изменения — AI-driven PDLC","page":"lesson","id":"2-3","status":"ready","html":"\n\n\u003cmain class=\"lesson\">\n\n  \u003cheader class=\"lesson-head\">\n    \u003cp class=\"eyebrow\">Модуль 2 · Урок 2.3\u003c/p>\n    \u003ch1>Пакет намерения одного изменения\u003c/h1>\n    \u003cp class=\"meta\">\u003cspan class=\"time\">10 мин\u003c/span>\u003c/p>\n    \u003cp class=\"goal\">\u003cb>После урока ты умеешь\u003c/b> по фразе из разговора собрать пакет намерения одного изменения и выбрать режим работы с агентом.\u003c/p>\n  \u003c/header>\n\n  \u003csection class=\"situation\">\n    \u003cp>Команда сервиса онлайн-записи договорилась: клиент ещё до записи должен видеть, что слот уже занят. Ты отдаёшь агенту фразу из разговора: «Сделай, чтобы клиент до записи видел, что слот занят».\u003c/p>\n    \u003cp>Агент начинает ответ с цели: «Добавить таблицу занятых слотов и метод проверки слота». Дальше в ответе код таблицы и метода, всё выглядит законченным. Но команда договаривалась о другом: что увидит клиент. Сделал ли агент то, что нужно команде?\u003c/p>\n  \u003c/section>\n\n  \u003cfigure class=\"viz viz-main\" data-stepper>\n    \u003cdiv class=\"wide\">\n      \u003ctable class=\"cmp\">\n        \u003cthead>\u003ctr>\u003cth>Постановка\u003c/th>\u003cth>Что в ней есть\u003c/th>\u003cth>Что агент решит сам\u003c/th>\u003cth>Как проверить ответ\u003c/th>\u003c/tr>\u003c/thead>\n        \u003ctbody>\n          \u003ctr data-step=\"1\">\u003ctd>Слабая\u003c/td>\u003ctd data-label=\"Что в ней есть\">только просьба\u003c/td>\u003ctd data-label=\"Что агент решит сам\">как показать, где хранить, что считать готовым\u003c/td>\u003ctd data-label=\"Как проверить ответ\">не с чем сравнить\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"2\">\u003ctd>Структурированная\u003c/td>\u003ctd data-label=\"Что в ней есть\">цель, ограничения, иногда критерий текстом\u003c/td>\u003ctd data-label=\"Что агент решит сам\">что считать готовым, если критерия нет\u003c/td>\u003ctd data-label=\"Как проверить ответ\">по критерию вручную, если он есть\u003c/td>\u003c/tr>\n          \u003ctr data-step=\"3\">\u003ctd>Исполняемая\u003c/td>\u003ctd data-label=\"Что в ней есть\">весь пакет намерения и сценарий\u003c/td>\u003ctd data-label=\"Что агент решит сам\">как написать код\u003c/td>\u003ctd data-label=\"Как проверить ответ\">запустить сценарий\u003c/td>\u003c/tr>\n        \u003c/tbody>\n      \u003c/table>\n    \u003c/div>\n    \u003col class=\"steps\">\n      \u003cli>Слабая: фраза из разговора как есть. Как показать занятый слот и где хранить занятость, агент выбирает сам.\n        \u003cpre>Сделай, чтобы клиент до записи видел, что слот занят.\u003c/pre>\u003c/li>\n      \u003cli>Структурированная: есть цель и ограничения. Критерия приёмки здесь нет, поэтому когда задача решена, не понять.\n        \u003cpre>Цель: клиент до записи видит, что слот занят.\nОграничения: без новых зависимостей, формат ответа сервиса не меняем.\u003c/pre>\u003c/li>\n      \u003cli>Исполняемая: к цели и ограничениям добавлены контекст, пример, критерий приёмки и сценарий. Это исполняемое намерение из урока 2.2: сценарий запускают и так проверяют ответ агента.\n        \u003cpre>Критерий приёмки: у занятого слота клиент видит «Занят».\nСценарий: слот 14:00 занят клиентом 311.\n          Клиент 548 открывает расписание.\n          Ожидаем: у 14:00 стоит «Занят».\u003c/pre>\u003c/li>\n    \u003c/ol>\n    \u003cfigcaption>Цель и ограничения задают рамки, критерий приёмки позволяет проверить ответ, а сценарий — запустить проверку.\u003c/figcaption>\n  \u003c/figure>\n\n  \u003csection class=\"part\">\n    \u003ch2>Цель — что видит клиент, не таблица базы\u003c/h2>\n    \u003cp>Вернёмся к ответу агента. Во фразе команды была одна просьба: клиент до записи видит, что слот занят. В ней не было ни ограничений, ни критериев приёмки. Недостающее агент достроил сам.\u003c/p>\n    \u003cp>Таблицу и метод в цель поставил агент, а не команда. Сама таблица может оказаться удачной. Плохо другое: ответ сверяют с целью, и теперь проверят таблицу, а не то, видит ли клиент занятый слот.\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Цель в ответе агента\">\u003cp>Добавить \u003cmark>таблицу занятых слотов\u003c/mark> и \u003cmark>метод проверки слота\u003c/mark>.\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Цель без технической идеи\">\u003cp>Клиент до записи видит, что слот занят.\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>В цели остаётся то, о чём договорились: что увидит клиент.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>В цель пишут результат изменения: здесь — что клиент видит у занятого слота. Таблица, метод, библиотека — это способы. Где хранить занятость, команда решает на проектировании, как в уроке 1.2, и пишет в цель, только если договорилась. В этих рамках агент сам предлагает, как написать код.\u003c/p>\n    \u003cp>Теперь цель говорит, что нужно клиенту. Но с чем сравнить ответ агента, чтобы понять, выполнил ли он цель?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Без критерия приёмки ответ не проверить\u003c/h2>\n    \u003cp>Фраза из разговора — ещё не пакет намерения. Соберём для показа занятого слота пакет из пяти частей, как в уроке 2.2.\u003c/p>\n    \u003cp>Сначала надо решить, что клиент увидит у занятого слота. В ответе агента был только код, поэтому ты просишь черновик экрана. На нём слот 14:00 выглядит свободным, и команда выбирает надпись «Занят».\u003c/p>\n    \u003caside class=\"example\" data-label=\"Пакет намерения\">\n      \u003cpre>Цель:             клиент до записи видит, что слот занят\nОграничения:      без новых зависимостей, формат ответа сервиса не меняем\nКонтекст:         сервис хранит, какой клиент записан на каждый слот\nПример:           слот 14:00 занят клиентом 311\n\u003cb>Критерий приёмки: у занятого слота клиент видит «Занят»\u003c/b>\u003c/pre>\n    \u003c/aside>\n    \u003cp>В контекст кладут то, без чего агент начнёт угадывать, как устроен сервис: нужные файлы, правила, договорённости. Лишнее не кладут: оно уводит агента от цели.\u003c/p>\n    \u003cp>Это ещё структурированная постановка: критерий записан текстом. Когда добавят сценарий, постановка станет исполняемой.\u003c/p>\n    \u003caside class=\"term\">\u003cb>Спецификация\u003c/b> — все признаки, по которым команда примет результат. Здесь признак один, поэтому спецификация — строка «Критерий приёмки». Подробно — в модуле 3.\u003c/aside>\n    \u003cp>Цель говорит, что должно получиться, а спецификация — по каким признакам это видно. Без признаков ответ агента не с чем сравнить.\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Один пакет — одно изменение\u003c/h2>\n    \u003cp>Допустим, вместо пакета ты пишешь агенту одной фразой сразу о четырёх вещах:\u003c/p>\n    \u003cfigure class=\"viz\">\n      \u003cdiv class=\"compare\">\n        \u003cdiv class=\"was\" data-label=\"Одна фраза\">\u003cp>«Покажи клиенту занятый слот, добавь отмену записи, пришли клиенту напоминание о визите и напиши инструкцию для клиента».\u003c/p>\u003c/div>\n        \u003cdiv class=\"now\" data-label=\"Четыре задачи\">\u003cp>1. Показ занятого слота.\u003c/p>\u003cp>2. Отмена записи.\u003c/p>\u003cp>3. Напоминание о визите.\u003c/p>\u003cp>4. Инструкция для клиента.\u003c/p>\u003c/div>\n      \u003c/div>\n      \u003cfigcaption>На каждую задачу собирают свой пакет с критерием приёмки, и ответ агента по каждой проверяют отдельно.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Во фразе четыре результата. Агент возьмётся за всё сразу, будет переключаться между задачами, и качество каждой может упасть. Поэтому фразу делят на четыре задачи и на каждую собирают свой пакет.\u003c/p>\n    \u003cp>Бывает и другое: во фразе нет ни одного ясного результата. «Улучши код записи на слот» — не сказано, что считать лучше: скорость, читаемость или совместимость. Агент сам выберет и это, и библиотеки, и формат ошибок. Сравнить его ответ не с чем, а одно изменение из такой фразы не выделить.\u003c/p>\n    \u003cp>Что делать, если из фразы пакет сразу не собрать?\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"part\">\n    \u003ch2>Слабая фраза годится только для черновика\u003c/h2>\n    \u003cp>Фраза из ситуации стоит в первой строке таблицы из начала урока: это слабая постановка. Пакет из неё сразу не собрать: надпись «Занят» команда выбрала только по черновику.\u003c/p>\n    \u003caside class=\"term\">\u003cb>Лестница постановки\u003c/b> — насколько подробно описано одно изменение: слабая, структурированная или исполняемая постановка.\u003c/aside>\n    \u003cp>Бизнес-намерения из урока 2.2 на лестнице нет: оно описывает улучшение, а не одно изменение. К тому же его можно сказать и слабой, и точной фразой.\u003c/p>\n    \u003cfigure class=\"viz\" data-stepper>\n      \u003cdiv class=\"wide\">\n        \u003csvg viewBox=\"0 0 680 210\" role=\"img\">\n          \u003ctitle>Какой режим подходит задаче. Начало — задача. Ромб «Останется в сервисе?»: нет — быстрый режим. Да — ромб «Ясно, что нужно?»: нет — агент делает черновик, потом ты собираешь пакет; да — сразу собираешь пакет. Дальше управляемый режим.\u003c/title>\n          \u003cdefs>\u003cmarker id=\"tip-mode\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"9\" markerHeight=\"9\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\u003cpath class=\"tip\" d=\"M0 1L10 5L0 9z\"/>\u003c/marker>\u003c/defs>\n\n          \u003cpath class=\"flow\" data-id=\"f0\" d=\"M62 50H128\" marker-end=\"url(#tip-mode)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy1\" d=\"M172 50H278\" marker-end=\"url(#tip-mode)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn1\" d=\"M150 72V148\" marker-end=\"url(#tip-mode)\"/>\n          \u003cpath class=\"flow\" data-id=\"fy2\" d=\"M322 50H430\" marker-end=\"url(#tip-mode)\"/>\n          \u003cpath class=\"flow\" data-id=\"fn2\" d=\"M300 72V137\" marker-end=\"url(#tip-mode)\"/>\n          \u003cpath class=\"flow\" data-id=\"f1\" d=\"M365 160H490V73\" marker-end=\"url(#tip-mode)\"/>\n          \u003cpath class=\"flow\" data-id=\"fp\" d=\"M550 50H598\" marker-end=\"url(#tip-mode)\"/>\n          \u003ctext class=\"note\" x=\"182\" y=\"42\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"158\" y=\"108\">нет\u003c/text>\n          \u003ctext class=\"note\" x=\"332\" y=\"42\">да\u003c/text>\n          \u003ctext class=\"note\" x=\"308\" y=\"108\">нет\u003c/text>\n          \u003ctext class=\"note\" x=\"428\" y=\"180\" text-anchor=\"middle\">переход\u003c/text>\n\n          \u003cg class=\"event\" data-id=\"s\">\u003ccircle class=\"shape\" cx=\"50\" cy=\"50\" r=\"12\"/>\u003ctext class=\"note\" x=\"50\" y=\"80\" text-anchor=\"middle\">задача\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g1\">\u003cpath class=\"shape\" d=\"M150 28L172 50L150 72L128 50Z\"/>\u003ctext class=\"note\" x=\"150\" y=\"16\" text-anchor=\"middle\">Останется в сервисе?\u003c/text>\u003c/g>\n          \u003cg class=\"gate\" data-id=\"g2\">\u003cpath class=\"shape\" d=\"M300 28L322 50L300 72L278 50Z\"/>\u003ctext class=\"note\" x=\"300\" y=\"16\" text-anchor=\"middle\">Ясно, что нужно?\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"tm\">\u003crect class=\"shape\" x=\"235\" y=\"137\" width=\"130\" height=\"46\" rx=\"8\"/>\u003ctext x=\"300\" y=\"150\" text-anchor=\"middle\" dominant-baseline=\"central\">Агент делает\u003c/text>\u003ctext x=\"300\" y=\"170\" text-anchor=\"middle\" dominant-baseline=\"central\">черновик\u003c/text>\u003c/g>\n          \u003cg class=\"task\" data-id=\"pk\">\u003crect class=\"shape\" x=\"430\" y=\"27\" width=\"120\" height=\"46\" rx=\"8\"/>\u003ctext x=\"490\" y=\"40\" text-anchor=\"middle\" dominant-baseline=\"central\">Ты собираешь\u003c/text>\u003ctext x=\"490\" y=\"60\" text-anchor=\"middle\" dominant-baseline=\"central\">пакет\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"eq\">\u003ccircle class=\"shape\" cx=\"150\" cy=\"160\" r=\"12\"/>\u003ctext class=\"note\" x=\"150\" y=\"190\" text-anchor=\"middle\">быстрый режим\u003c/text>\u003c/g>\n          \u003cg class=\"event end\" data-id=\"e1\">\u003ccircle class=\"shape\" cx=\"610\" cy=\"50\" r=\"12\"/>\u003ctext class=\"note\" x=\"610\" y=\"24\" text-anchor=\"middle\">управляемый режим\u003c/text>\u003c/g>\n        \u003c/svg>\n      \u003c/div>\n      \u003col class=\"steps\">\n        \u003cli data-at=\"s\">Задача из ситуации — фраза «Сделай, чтобы клиент до записи видел, что слот занят».\u003c/li>\n        \u003cli data-at=\"g1\" data-go=\"f0\">Результат останется в сервисе: команда уже договорилась показывать клиенту занятый слот. Если бы его потом выбросили, хватило бы быстрого режима.\u003c/li>\n        \u003cli data-at=\"g2\" data-go=\"fy1\">Ясно ли, что нужно? Нет: что клиент увидит у занятого слота, команда ещё не решила.\u003c/li>\n        \u003cli data-at=\"tm\" data-go=\"fn2\">Агент делает черновик в быстром режиме, и по нему команда выбирает надпись «Занят». С черновика начинается переход.\u003c/li>\n        \u003cli data-at=\"pk\" data-go=\"f1\">Теперь ясно, что нужно, и ты собираешь пакет с критерием приёмки, а таблицу и метод в цель не берёшь. Если бы это было ясно сразу, пакет собрали бы без черновика.\u003c/li>\n        \u003cli data-at=\"e1\" data-go=\"fp\">Дальше агент работает в управляемом режиме, и его ответ сверяют с критерием приёмки.\u003c/li>\n      \u003c/ol>\n      \u003cfigcaption>Слабую фразу берут только для черновика, а то, что останется в сервисе, агент делает по пакету с критерием приёмки.\u003c/figcaption>\n    \u003c/figure>\n    \u003cp>Ответ на вопрос из начала урока: первый ответ агента принять было нельзя. Таблица и метод не показывали, что увидит клиент, а критерия приёмки не было. Теперь он есть: у занятого слота 14:00 клиент должен видеть «Занят».\u003c/p>\n  \u003c/section>\n\n  \u003csection class=\"summary\">\n    \u003ch2>Итог\u003c/h2>\n    \u003col>\n      \u003cli>Таблицу и метод, о которых не договаривались, ты убираешь из цели: в ней остаётся то, что увидит клиент.\u003c/li>\n      \u003cli>Фразу из разговора ты дополняешь до пакета, а фразу с четырьмя результатами делишь на четыре задачи с отдельными пакетами.\u003c/li>\n      \u003cli>Сделал ли агент нужное, по слабой фразе не проверить: его ответ — черновик быстрого режима.\u003c/li>\n    \u003c/ol>\n  \u003c/section>\n\n  \u003csection class=\"quiz\">\n    \u003ch2>Проверь себя\u003c/h2>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">Команда договорилась, что после отмены клиент видит «Запись отменена», а агент записал цель «Добавить метод отмены и таблицу отменённых записей». Что делаешь с целью?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Оставляю: метод и таблица нужны, чтобы отменить запись.\u003c/button>\u003cp class=\"why\">О методе и таблице не договаривались: в цель их поставил агент, а не команда.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Пишу в цель, что видит клиент, а метод и таблицу убираю.\u003c/button>\u003cp class=\"why\">В цель пишут результат изменения — здесь то, что видит клиент. Как написать код, агент предлагает сам.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Переношу метод и таблицу из цели в критерий приёмки.\u003c/button>\u003cp class=\"why\">Критерий приёмки — признак результата, а метод и таблица — способ его получить.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"a\">\n      \u003cp class=\"q-text\">Заказчик просит «Сделайте, чтобы было видно, что слот занят», а как это показать, команда ещё не решила. С чего начать работу с агентом?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">С черновика в быстром режиме, чтобы проверить идею.\u003c/button>\u003cp class=\"why\">Что нужно, ещё не ясно, поэтому сначала черновик, а пакет соберут после.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">С управляемого режима: фраза уже описывает результат.\u003c/button>\u003cp class=\"why\">Управляемому режиму нужен пакет с критерием приёмки, а что увидит клиент, ещё не решили.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Со сценария проверки: запустить его до черновика.\u003c/button>\u003cp class=\"why\">Сценарий пишут по критерию приёмки, а критериев пока нет.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"c\">\n      \u003cp class=\"q-text\">Ты хочешь написать агенту: «Почини двойную запись, добавь поиск записи по имени клиента и выгрузи расписание в файл». Что делать с этой фразой?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Отдать агенту одним пакетом: все задачи про запись.\u003c/button>\u003cp class=\"why\">Пакет описывает одно изменение, а здесь их три.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Разделить между разработчиком и тестировщиком.\u003c/button>\u003cp class=\"why\">Пакеты делят по результатам, а не по людям: у поиска, выгрузки и двойной записи свои критерии.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Разделить на три пакета, у каждого свой критерий приёмки.\u003c/button>\u003cp class=\"why\">Во фразе три результата, поэтому и пакетов три.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n    \u003cdiv class=\"q\" data-correct=\"b\">\n      \u003cp class=\"q-text\">В пакете для показа занятого слота уже есть цель, ограничения и контекст. Что ты допишешь?\u003c/p>\n      \u003cul class=\"q-opts\">\n        \u003cli data-opt=\"a\">\u003cbutton type=\"button\">Пример: слот 14:00 занят. Критерий: есть таблица статусов.\u003c/button>\u003cp class=\"why\">Таблица — способ, а критерий приёмки говорит, что увидит клиент.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"b\">\u003cbutton type=\"button\">Пример: слот 14:00 занят. Критерий: у 14:00 клиент видит «Занят».\u003c/button>\u003cp class=\"why\">Пример задаёт исходное состояние, а критерий — признак на экране. Эта строка и есть спецификация.\u003c/p>\u003c/li>\n        \u003cli data-opt=\"c\">\u003cbutton type=\"button\">Пример: слот 14:00 занят. Критерий: агент сообщил, что закончил.\u003c/button>\u003cp class=\"why\">Из сообщения агента не видно, что показывает расписание.\u003c/p>\u003c/li>\n      \u003c/ul>\n    \u003c/div>\n  \u003c/section>\n\n  \u003cnav class=\"pager\">\u003c/nav>\n\n\u003c/main>\n\n"}};
+  var CODE = "/* Логика каркаса: оглавление, навигация, прогресс, пошаговые схемы, тест. */\n(function () {\n  \"use strict\";\n\n  const C = window.COURSE;\n  if (!C) return;\n\n  const ROOT = \"#\";\n  const body = document.body;\n  const page = body.dataset.page || \"\";\n  const pageId = body.dataset.id || \"\";\n  const isStub = body.dataset.status === \"stub\";\n  const DONE_KEY = \"aipdlc.done\";\n  const THEME_KEY = \"aipdlc.theme\";\n  const WALK_KEY = \"aipdlc.walked\"; /* схемы, которые читатель прошёл по шагам */\n  const calm = !!window.matchMedia && window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n\n  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));\n  const esc = (s) => String(s).replace(/[&\u003c>\"]/g, (c) => ({ \"&\": \"&amp;\", \"\u003c\": \"&lt;\", \">\": \"&gt;\", '\"': \"&quot;\" }[c]));\n  const num = (id) => id.replace(\"-\", \".\");\n  const plural = (n, forms) => {\n    const a = n % 10, b = n % 100;\n    return forms[a === 1 && b !== 11 ? 0 : a >= 2 && a \u003c= 4 && (b \u003c 12 || b > 14) ? 1 : 2];\n  };\n\n  /* ---------- Порядок страниц ---------- */\n  const order = [{ kind: \"home\", id: \"\", href: \"index.html\", title: \"Оглавление\" }];\n  const lessons = [];\n  C.modules.forEach((m, i) => {\n    order.push({ kind: \"module\", id: m.id, href: m.id + \"/index.html\", title: \"Модуль \" + (i + 1) + \". \" + m.title });\n    m.lessons.forEach((l) => {\n      lessons.push(l);\n      order.push({ kind: \"lesson\", id: l.id, href: m.id + \"/\" + l.id + \".html\", title: num(l.id) + \". \" + l.title });\n    });\n  });\n  const here = order.findIndex((p) => p.kind === page && p.id === pageId);\n\n  /* ---------- Прогресс ---------- */\n  let done = new Set();\n  try { done = new Set(JSON.parse(localStorage.getItem(DONE_KEY) || \"[]\")); } catch (e) {}\n  const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch (e) {} };\n  const doneIn = (m) => m.lessons.filter((l) => done.has(l.id)).length;\n  let walked = new Set();\n  try { walked = new Set(JSON.parse(localStorage.getItem(WALK_KEY) || \"[]\")); } catch (e) {}\n  const saveWalked = () => { try { localStorage.setItem(WALK_KEY, JSON.stringify([...walked])); } catch (e) {} };\n\n  function update() {\n    const total = lessons.length;\n    const n = lessons.filter((l) => done.has(l.id)).length;\n    $$(\"[data-progress-text]\").forEach((e) => { e.textContent = \"Пройдено \" + n + \" из \" + total; });\n    $$(\"[data-progress-bar]\").forEach((e) => { e.style.width = (total ? (n / total) * 100 : 0) + \"%\"; });\n    $$(\"[data-lesson]\").forEach((e) => e.classList.toggle(\"is-done\", done.has(e.dataset.lesson)));\n    C.modules.forEach((m) => {\n      const d = doneIn(m), t = m.lessons.length;\n      $$('[data-mod-cnt=\"' + m.id + '\"]').forEach((e) => { e.textContent = d + \"/\" + t; });\n      $$('[data-mod-bar=\"' + m.id + '\"]').forEach((e) => { e.style.width = (d / t) * 100 + \"%\"; });\n      $$('[data-mod=\"' + m.id + '\"]').forEach((e) => e.classList.toggle(\"is-done\", d === t));\n    });\n    $$(\"[data-done-btn]\").forEach((b) => {\n      const on = done.has(pageId);\n      b.setAttribute(\"aria-pressed\", String(on));\n      b.textContent = on ? \"Урок пройден. Снять отметку\" : \"Отметить урок пройденным\";\n    });\n    const start = document.getElementById(\"start\");\n    if (start) {\n      const next = order.find((p) => p.kind === \"lesson\" && !done.has(p.id));\n      if (n === 0) { start.textContent = \"Начать\"; start.href = order[1].href; }\n      else if (next) { start.textContent = \"Продолжить\"; start.href = next.href; }\n      else { start.textContent = \"Пройти заново\"; start.href = order[1].href; }\n    }\n  }\n\n  /* ---------- Панель и оглавление слева ---------- */\n  function renderShell() {\n    const firstOpen = C.modules.find((m) => doneIn(m) \u003c m.lessons.length) || C.modules[0];\n    const side = C.modules.map((m, i) => {\n      const mine = m.id === pageId || m.lessons.some((l) => page === \"lesson\" && l.id === pageId);\n      const open = here > 0 ? mine : m === firstOpen;\n      const items = m.lessons.map((l) => {\n        const cls = (l.status === \"stub\" ? \"is-stub\" : \"\") + (page === \"lesson\" && l.id === pageId ? \" is-current\" : \"\");\n        return '\u003cli>\u003ca data-lesson=\"' + l.id + '\" class=\"' + cls + '\" href=\"' + ROOT + m.id + \"/\" + l.id + '.html\">' +\n          '\u003cspan class=\"dot\">\u003c/span>\u003cspan>' + num(l.id) + \" \" + esc(l.title) + \"\u003c/span>\u003c/a>\u003c/li>\";\n      }).join(\"\");\n      return '\u003cdetails class=\"side-mod\"' + (open ? \" open\" : \"\") + \">\" +\n        '\u003csummary>\u003cspan class=\"num\">' + (i + 1) + \"\u003c/span>\u003cspan>\" + esc(m.title) + \"\u003c/span>\" +\n        '\u003cspan class=\"cnt\" data-mod-cnt=\"' + m.id + '\">\u003c/span>\u003c/summary>\u003cul>' +\n        '\u003cli>\u003ca class=\"side-intro' + (page === \"module\" && m.id === pageId ? \" is-current\" : \"\") + '\" href=\"' + ROOT + m.id + '/index.html\">' +\n        '\u003cspan class=\"dot\">\u003c/span>\u003cspan>О модуле\u003c/span>\u003c/a>\u003c/li>' + items + \"\u003c/ul>\u003c/details>\";\n    }).join(\"\");\n\n    body.insertAdjacentHTML(\"afterbegin\",\n      '\u003cheader class=\"bar\">' +\n      '\u003cbutton class=\"icon-btn bar-menu\" type=\"button\" aria-label=\"Оглавление\" aria-expanded=\"false\">\u003c/button>' +\n      '\u003ca class=\"bar-title\" href=\"' + ROOT + 'index.html\">' + esc(C.short) + \"\u003c/a>\" +\n      '\u003cspan class=\"bar-spacer\">\u003c/span>' +\n      '\u003cspan class=\"bar-progress\">\u003cspan data-progress-text>\u003c/span>\u003ci>\u003cb data-progress-bar>\u003c/b>\u003c/i>\u003c/span>' +\n      '\u003cbutton class=\"icon-btn bar-theme\" type=\"button\" aria-label=\"Светлая или тёмная тема\">\u003c/button>' +\n      \"\u003c/header>\" +\n      '\u003cnav class=\"side\" aria-label=\"Оглавление\">' + side +\n      '\u003cp class=\"side-foot\">\u003ca href=\"' + ROOT + 'kit.html\">Витрина блоков\u003c/a>\u003c/p>\u003c/nav>' +\n      '\u003cdiv class=\"scrim\">\u003c/div>');\n\n    const menu = document.querySelector(\".bar-menu\");\n    const closeNav = () => { body.classList.remove(\"nav-open\"); menu.setAttribute(\"aria-expanded\", \"false\"); };\n    menu.onclick = () => menu.setAttribute(\"aria-expanded\", String(body.classList.toggle(\"nav-open\")));\n    document.querySelector(\".scrim\").onclick = closeNav;\n    document.addEventListener(\"keydown\", (e) => {\n      if (e.key === \"Escape\" && body.classList.contains(\"nav-open\")) { closeNav(); menu.focus(); }\n    });\n\n    document.querySelector(\".bar-theme\").onclick = () => {\n      const next = document.documentElement.dataset.theme === \"dark\" ? \"light\" : \"dark\";\n      document.documentElement.dataset.theme = next;\n      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}\n    };\n\n    const nav = document.querySelector(\".side\");\n    const cur = nav.querySelector(\".is-current\");\n    if (cur) nav.scrollTop = cur.offsetTop - nav.clientHeight / 2;\n  }\n\n  /* ---------- Главная и страница модуля ---------- */\n  function renderLists() {\n    const mods = document.getElementById(\"modules\");\n    if (mods) {\n      mods.innerHTML = C.modules.map((m, i) =>\n        '\u003cli data-mod=\"' + m.id + '\">\u003cspan class=\"mod-num\">' + (i + 1) + \"\u003c/span>\" +\n        '\u003ca class=\"mod-card\" href=\"' + m.id + '/index.html\">\u003cb>' + esc(m.title) + \"\u003c/b>\" +\n        '\u003cspan class=\"mod-about\">' + esc(m.about) + \"\u003c/span>\" +\n        '\u003cspan class=\"mod-meta\">\u003cspan>' + m.lessons.length + \" \" + plural(m.lessons.length, [\"урок\", \"урока\", \"уроков\"]) + \"\u003c/span>\" +\n        '\u003ci>\u003cb data-mod-bar=\"' + m.id + '\">\u003c/b>\u003c/i>\u003cspan data-mod-cnt=\"' + m.id + '\">\u003c/span>\u003c/span>\u003c/a>\u003c/li>').join(\"\");\n    }\n    const stats = document.getElementById(\"stats\");\n    if (stats) {\n      stats.textContent = C.modules.length + \" \" + plural(C.modules.length, [\"модуль\", \"модуля\", \"модулей\"]) +\n        \" · \" + lessons.length + \" \" + plural(lessons.length, [\"урок\", \"урока\", \"уроков\"]);\n    }\n    $$(\"[data-lessons]\").forEach((box) => {\n      const m = C.modules.find((x) => x.id === box.dataset.lessons);\n      if (!m) return;\n      box.innerHTML = m.lessons.map((l) =>\n        '\u003cli>\u003ca data-lesson=\"' + l.id + '\" href=\"' + l.id + '.html\">\u003cspan class=\"n\">' + num(l.id) + \"\u003c/span>\" +\n        '\u003cspan class=\"t\">' + esc(l.title) + '\u003c/span>\u003cspan class=\"time\">' + (l.min ? l.min + \" мин\" : \"скоро\") + \"\u003c/span>\u003c/a>\u003c/li>\").join(\"\");\n    });\n  }\n\n  /* ---------- Назад / дальше ---------- */\n  function renderPager() {\n    if (here \u003c 0) return;\n    $$(\"main > nav.pager\").forEach((nav) => {\n      const prev = order[here - 1], next = order[here + 1];\n      nav.innerHTML =\n        (prev ? '\u003ca class=\"prev\" rel=\"prev\" href=\"' + ROOT + prev.href + '\">\u003csmall>Назад\u003c/small>' + esc(prev.title) + \"\u003c/a>\" : \"\") +\n        (next ? '\u003ca class=\"next\" rel=\"next\" href=\"' + ROOT + next.href + '\">\u003csmall>Дальше\u003c/small>' + esc(next.title) + \"\u003c/a>\"\n              : '\u003ca class=\"next\" href=\"' + ROOT + 'index.html\">\u003csmall>Конец курса\u003c/small>К оглавлению\u003c/a>');\n    });\n  }\n\n  /* ---------- Пошаговая схема ---------- */\n  /* Два вида (правило V5).\n     Процесс: схема видна целиком, по стрелкам идёт синяя точка. Шаг — пункт списка steps:\n       data-at — фигура шага, data-go — через что точка идёт к ней (стрелки и фигуры по data-id).\n     Сборка: элементы с data-step появляются по одному, последний шаг — полная схема. */\n  function initStepper(fig, index) {\n    const notes = $$(\".steps > li\", fig);\n    const box = fig.querySelector(\".steps\");\n    const svg = fig.querySelector(\"svg\");\n    const parts = $$(\"[data-step]\", fig);\n    const process = !!svg && notes.some((li) => li.dataset.at);\n    const max = process ? notes.length : Math.max.apply(null, parts.map((e) => +e.dataset.step));\n    if (!(max > 1) || !box) return;\n\n    /* Под схемой два элемента: строка текста и кнопка. В строке сначала вывод из подписи,\n       во время шагов — текст шага, после последнего шага снова вывод. Номера шага нет:\n       где читатель, показывает синий на схеме. */\n    const bar = document.createElement(\"div\");\n    bar.className = \"stepper\";\n    bar.innerHTML = '\u003cdiv class=\"slot\" aria-live=\"polite\">\u003c/div>\u003cspan class=\"ctrl\">' +\n      '\u003cbutton type=\"button\" class=\"prev\" aria-label=\"Назад\">←\u003c/button>\u003cbutton type=\"button\" class=\"next\">\u003c/button>\u003c/span>';\n    box.parentNode.insertBefore(bar, box);\n    const slot = bar.querySelector(\".slot\");\n    slot.appendChild(box);\n    const cap = fig.querySelector(\":scope > figcaption\");\n    if (cap) slot.appendChild(cap);\n    const prev = bar.querySelector(\".prev\"), next = bar.querySelector(\".next\");\n\n    /* Точка на схеме процесса */\n    const NS = \"http://www.w3.org/2000/svg\";\n    const byId = (id) => svg.querySelector('[data-id=\"' + id + '\"]');\n    const isFlow = (el) => el.classList.contains(\"flow\");\n    const route = (li) => (li.dataset.go || \"\").split(/\\s+/).filter(Boolean).map(byId).filter(Boolean);\n    let token = null, run = 0;\n    /* На узком экране схема прокручивается вбок: держим точку в поле зрения (правило V14). */\n    const wide = svg && svg.closest(\".wide\");\n    const follow = (x) => {\n      if (!wide || wide.scrollWidth \u003c= wide.clientWidth + 1) return;\n      const vb = svg.viewBox.baseVal;\n      const px = (x - vb.x) * svg.getBoundingClientRect().width / vb.width;\n      const w = wide.clientWidth, pad = 48;\n      if (px \u003c wide.scrollLeft + pad || px > wide.scrollLeft + w - pad) {\n        wide.scrollTo({ left: Math.max(0, px - w / 2), behavior: calm ? \"auto\" : \"smooth\" });\n      }\n    };\n    const put = (p) => { token.setAttribute(\"cx\", p.x); token.setAttribute(\"cy\", p.y); follow(p.x); };\n    const endOf = (path) => path.getPointAtLength(path.getTotalLength());\n    const centre = (el) => {\n      const b = (el.querySelector(\".shape\") || el).getBBox();\n      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };\n    };\n    const mark = (id) => $$(\"[data-id]\", svg).forEach((e) => e.classList.toggle(\"is-now\", e.dataset.id === id));\n    /* Где точка стоит после шага: у конца последней стрелки. Без стрелок — у входа в фигуру,\n       чтобы не закрыть надпись: на конце входящей стрелки или у левого края задачи.\n       В центре — только у события (кружка) без входа. */\n    const entryOf = (el) => {\n      const b = (el.querySelector(\".shape\") || el).getBBox(), near = 3;\n      for (const f of $$(\".flow\", svg)) {\n        const p = endOf(f);\n        if (p.x >= b.x - near && p.x \u003c= b.x + b.width + near && p.y >= b.y - near && p.y \u003c= b.y + b.height + near) return p;\n      }\n      return el.classList.contains(\"task\") ? { x: b.x, y: b.y + b.height / 2 } : centre(el);\n    };\n    const restOf = (li) => {\n      const flows = route(li).filter(isFlow);\n      return flows.length ? endOf(flows[flows.length - 1]) : entryOf(byId(li.dataset.at));\n    };\n    const settle = (li) => { run++; mark(li.dataset.at); put(restOf(li)); };\n    const travel = (li) => {\n      const me = ++run, way = route(li);\n      let i = 0;\n      /* Шаг может начаться не там, где точка стоит: тогда она коротко доезжает до начала первой стрелки, а не прыгает.\n         Далеко — например, если нажали «Дальше» на полпути, — не едем через всю схему, а переносим сразу. */\n      const glide = (to, done) => {\n        const x0 = +token.getAttribute(\"cx\"), y0 = +token.getAttribute(\"cy\"), d = Math.hypot(to.x - x0, to.y - y0);\n        if (!(d > 2)) return done();\n        if (d > 120) { put(to); return done(); }\n        const t0 = performance.now(), dur = Math.max(160, d * 3);\n        (function frame(now) {\n          if (me !== run) return;\n          const t = Math.min(1, (now - t0) / dur);\n          put({ x: x0 + (to.x - x0) * t, y: y0 + (to.y - y0) * t });\n          if (t \u003c 1) requestAnimationFrame(frame); else done();\n        })(t0);\n      };\n      (function step() {\n        if (me !== run) return;\n        if (i >= way.length) { mark(li.dataset.at); return; }\n        const el = way[i++];\n        if (!isFlow(el)) { mark(el.dataset.id); setTimeout(step, 160); return; }\n        const len = el.getTotalLength(), dur = Math.max(260, len * 3);\n        const run1 = () => {\n          const t0 = performance.now();\n          (function frame(now) {\n            if (me !== run) return;\n            const t = Math.min(1, (now - t0) / dur);\n            put(el.getPointAtLength(len * t));\n            if (t \u003c 1) requestAnimationFrame(frame); else step();\n          })(t0);\n        };\n        if (i === 1) glide(el.getPointAtLength(0), run1); else run1();\n      })();\n    };\n    if (process) {\n      token = document.createElementNS(NS, \"circle\");\n      token.setAttribute(\"class\", \"token\");\n      token.setAttribute(\"r\", \"6\");\n      svg.appendChild(token);\n    }\n\n    /* Сравнение на телефоне выше экрана: после нажатия держим текущую строку в поле зрения (V14). */\n    const keep = () => {\n      const cur = parts.filter((e) => +e.dataset.step === k).map((e) => e.getBoundingClientRect());\n      if (!cur.length) return;\n      const top = Math.min.apply(null, cur.map((r) => r.top)), bottom = Math.max.apply(null, cur.map((r) => r.bottom));\n      const room = window.innerHeight - (getComputedStyle(bar).position === \"sticky\" ? bar.offsetHeight : 0);\n      const head = (document.querySelector(\".bar\") || { offsetHeight: 0 }).offsetHeight + 12; /* верх экрана закрывает шапка */\n      const dy = top \u003c head ? top - head : bottom > room - 12 ? Math.min(bottom - room + 12, top - head) : 0;\n      if (dy) window.scrollBy({ top: dy, behavior: calm ? \"auto\" : \"smooth\" });\n    };\n\n    /* Кнопка тёмная, пока схему не прошли по шагам: это главное действие на экране.\n       Дошёл до последнего шага — схема пройдена, на выводе кнопка становится тихой.\n       Отметку помним в браузере, как прогресс уроков. */\n    const key = (pageId || location.pathname) + \"#\" + index;\n    let seen = walked.has(key);\n    const label = (text, mark) => '\u003cspan class=\"label\">' + text + '\u003c/span> \u003cspan class=\"ar\" aria-hidden=\"true\">' + mark + \"\u003c/span>\";\n\n    /* k = 0 — вся схема и вывод, 1…max — шаги. */\n    let k = 0;\n    const show = (n, move, user) => {\n      k = Math.min(max, Math.max(0, n));\n      parts.forEach((e) => {\n        const s = +e.dataset.step;\n        e.classList.toggle(\"is-on\", k === 0 || s \u003c= k);\n        e.classList.toggle(\"is-now\", s === k);\n      });\n      notes.forEach((li, i) => li.classList.toggle(\"is-now\", i === k - 1));\n      fig.classList.toggle(\"is-start\", k === 0);\n      fig.classList.toggle(\"is-final\", k === 0 || k === max);\n      prev.style.visibility = k === 0 ? \"hidden\" : \"\";\n      if (k === max && !seen) { seen = true; walked.add(key); saveWalked(); }\n      next.innerHTML = k === 0 ? (seen ? label(\"По шагам ещё раз\", \"↺\") : label(\"По шагам\", \"→\"))\n        : label(k === max ? \"Итог\" : \"Дальше\", \"→\");\n      next.classList.toggle(\"is-quiet\", k === 0 && seen);\n      if (process) {\n        token.style.visibility = k === 0 ? \"hidden\" : \"\";\n        if (k === 0) { run++; mark(null); } else (move && !calm ? travel : settle)(notes[k - 1]);\n      } else if (user) keep();\n    };\n    prev.onclick = () => show(k - 1, false, true);\n    next.onclick = () => (k === max ? show(0, false, true) : show(k + 1, k > 0, true));\n    show(0, false);\n\n    /* Схема впервые на экране, а её ещё не проходили — стрелка дважды толкается вправо.\n       Один раз, без мигания по кругу; без движения в системе — без подсказки. */\n    if (!seen && !calm && \"IntersectionObserver\" in window) {\n      const watch = new IntersectionObserver((list) => {\n        if (!list.some((e) => e.isIntersecting)) return;\n        watch.disconnect();\n        if (k === 0 && !seen) setTimeout(() => next.classList.add(\"nudge\"), 400);\n      }, { threshold: 0.6 });\n      watch.observe(bar);\n      next.addEventListener(\"animationend\", () => next.classList.toggle(\"nudge\", false));\n    }\n  }\n\n  /* ---------- Тест ---------- */\n  function initQuiz(sec) {\n    const qs = $$(\".q\", sec);\n    if (!qs.length) return;\n    const counts = page === \"lesson\" && !isStub;\n    const state = new Map();\n    const result = document.createElement(\"p\");\n    result.className = \"quiz-result\";\n    result.hidden = true;\n    result.setAttribute(\"aria-live\", \"polite\");\n    sec.appendChild(result);\n\n    const finish = () => {\n      if (state.size \u003c qs.length) return;\n      const ok = Array.from(state.values()).filter(Boolean).length;\n      /* Зачёт — не больше одной ошибки, как в источнике. */\n      const pass = ok >= qs.length - 1;\n      const note = !counts ? \"\" : pass ? \" Урок отмечен как пройденный.\" : \" Урок засчитывается, если ошибок не больше одной.\";\n      result.innerHTML = \"\u003cspan>Верно \" + ok + \" из \" + qs.length + \".\" + note +\n        '\u003c/span>\u003cbutton type=\"button\" class=\"again\">Пройти ещё раз\u003c/button>';\n      result.hidden = false;\n      result.querySelector(\".again\").onclick = resetAll;\n      if (counts && pass) { done.add(pageId); saveDone(); update(); }\n    };\n\n    const resets = qs.map((q) => {\n      const right = (q.dataset.correct || \"\").split(\",\").map((s) => s.trim()).filter(Boolean);\n      const multi = right.length > 1;\n      const items = $$(\".q-opts > li\", q);\n      const btn = (li) => li.querySelector(\"button\");\n      const pressed = (li) => btn(li).getAttribute(\"aria-pressed\") === \"true\";\n      let check = null;\n\n      const grade = (picked) => {\n        const ok = picked.length === right.length && picked.every((p) => right.includes(p));\n        items.forEach((li) => {\n          const isRight = right.includes(li.dataset.opt), isPicked = picked.includes(li.dataset.opt);\n          li.classList.toggle(\"is-right\", isRight);\n          li.classList.toggle(\"is-wrong\", isPicked && !isRight);\n          li.classList.toggle(\"is-shown\", isRight || isPicked);\n          btn(li).disabled = true;\n        });\n        if (check) check.hidden = true;\n        state.set(q, ok);\n        finish();\n      };\n\n      if (multi) {\n        check = document.createElement(\"button\");\n        check.type = \"button\";\n        check.className = \"check\";\n        check.textContent = \"Проверить\";\n        check.disabled = true;\n        q.appendChild(check);\n        items.forEach((li) => {\n          btn(li).setAttribute(\"aria-pressed\", \"false\");\n          btn(li).onclick = () => {\n            btn(li).setAttribute(\"aria-pressed\", String(!pressed(li)));\n            check.disabled = !items.some(pressed);\n          };\n        });\n        check.onclick = () => grade(items.filter(pressed).map((li) => li.dataset.opt));\n      } else {\n        items.forEach((li) => { btn(li).onclick = () => grade([li.dataset.opt]); });\n      }\n\n      return () => {\n        items.forEach((li) => {\n          li.classList.remove(\"is-right\", \"is-wrong\", \"is-shown\");\n          btn(li).disabled = false;\n          if (multi) btn(li).setAttribute(\"aria-pressed\", \"false\");\n        });\n        if (check) { check.hidden = false; check.disabled = true; }\n      };\n    });\n\n    function resetAll() {\n      state.clear();\n      resets.forEach((r) => r());\n      result.hidden = true;\n      qs[0].scrollIntoView({ block: \"center\", behavior: calm ? \"auto\" : \"smooth\" });\n    }\n  }\n\n  /* ---------- Кнопка «пройдено» ---------- */\n  function initDoneBox() {\n    if (page !== \"lesson\" || isStub) return;\n    const pager = document.querySelector(\"main > nav.pager\");\n    if (!pager) return;\n    const box = document.createElement(\"div\");\n    box.className = \"done-box\";\n    box.innerHTML = '\u003cbutton type=\"button\" data-done-btn aria-pressed=\"false\">\u003c/button>';\n    pager.parentNode.insertBefore(box, pager);\n    box.firstChild.onclick = () => {\n      if (done.has(pageId)) done.delete(pageId); else done.add(pageId);\n      saveDone();\n      update();\n    };\n  }\n\n  /* ---------- Витрина: показываем разметку каждого блока ---------- */\n  /* Длинные слова в таблицах: на узком экране переносим по слогам, а не где попало. */\n  function softHyphens(cell) {\n    const vowel = (c) => !!c && \"аеёиоуыэюя\".includes(c.toLowerCase());\n    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);\n    for (let n; (n = walker.nextNode()); ) {\n      n.nodeValue = n.nodeValue.replace(/[а-яё]{10,}/gi, (w) => {\n        let out = \"\";\n        for (let i = 0; i \u003c w.length; i++) {\n          out += w[i];\n          const next = w[i + 1];\n          if (i >= 2 && i \u003c w.length - 3 && vowel(w[i]) && !vowel(next) && !\"йьъ\".includes(next.toLowerCase()) && vowel(w[i + 2])) out += \"­\";\n        }\n        return out;\n      });\n    }\n  }\n\n  function initKit() {\n    $$(\".kit-demo\").forEach((demo) => {\n      const lines = (demo.dataset.code || demo.innerHTML).replace(/^\\s*\\n/, \"\").replace(/\\s+$/, \"\").split(\"\\n\");\n      const pad = Math.min.apply(null, lines.filter((l) => l.trim()).map((l) => l.match(/^\\s*/)[0].length));\n      const box = document.createElement(\"details\");\n      box.className = \"kit-code\";\n      box.innerHTML = \"\u003csummary>Разметка\u003c/summary>\u003cpre>\u003ccode>\" + esc(lines.map((l) => l.slice(pad)).join(\"\\n\")) + \"\u003c/code>\u003c/pre>\";\n      demo.insertAdjacentElement(\"afterend\", box);\n    });\n  }\n\n  /* Витрину читаем первой: до того как скрипт добавит в блоки свои кнопки. */\n  initKit();\n  document.querySelectorAll(\".table-wrap th, .table-wrap td\").forEach(softHyphens);\n  renderShell();\n  renderLists();\n  renderPager();\n  $$(\"[data-stepper]\").forEach((fig, i) => initStepper(fig, i));\n  $$(\"section.quiz\").forEach(initQuiz);\n  initDoneBox();\n  update();\n})();\n";
+  var HOME = "m2";
+  var FILE = "module-02.html";
+  /* Любая ссылка курса — «1-1.html», «#m1/1-2.html», «#index.html» — ведёт на страницу в этом файле. */
+  function keyOf(href) {
+    var m = /(\d+-\d+)\.html$/.exec(href || "");
+    if (m) return PAGES[m[1]] ? m[1] : null;
+    return /index\.html$/.test(href || "") ? HOME : null;
+  }
+  function show(key) {
+    var p = PAGES[key] || PAGES[HOME], b = document.body;
+    document.title = p.title;
+    b.className = "";
+    b.dataset.page = p.page; b.dataset.id = p.id; b.dataset.status = p.status;
+    b.innerHTML = p.html;
+    var s = document.createElement("script");
+    s.textContent = CODE;
+    b.appendChild(s);
+    /* Оглавления курса в файле нет: «назад» со страницы модуля убираем, конец модуля ведёт к его началу. */
+    Array.prototype.forEach.call(document.querySelectorAll("main > nav.pager a"), function (a) {
+      if (a.classList.contains("prev") && p.key === HOME) a.remove();
+      var small = a.querySelector("small");
+      if (small && small.textContent === "Конец курса") a.innerHTML = "<small>Конец модуля</small>К началу модуля";
+    });
+    /* На сайте — кнопка «Скачать HTML». В скачанном файле она не нужна. */
+    var theme = document.querySelector(".bar .bar-theme");
+    if (theme && location.protocol !== "file:") theme.insertAdjacentHTML("beforebegin",
+      '<a class="bar-download" href="' + FILE + '" download aria-label="Скачать HTML" title="Файл откроется без интернета">' +
+      '<span class="long">Скачать HTML</span><span class="short">Скачать</span></a>');
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    var key = a && keyOf(a.getAttribute("href"));
+    if (!key) return;
+    e.preventDefault();
+    if (location.hash === "#" + key) show(key); else location.hash = key;
+  }, true);
+  window.addEventListener("hashchange", function () { show(keyOf(location.hash) || location.hash.slice(1)); });
+  show(keyOf(location.hash) || location.hash.slice(1) || HOME);
+})();</script>
+</body>
+</html>
