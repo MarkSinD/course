@@ -297,8 +297,8 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
   .cmp tr[data-step] > td:first-child { white-space: normal; } /* карточкам на телефоне перенос нужен */
   .cmp td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
   .cmp td .beat { margin-top: 4px; }
-  /* Карточки сравнения и слои выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
-  .viz:has(table.cmp) > .stepper, .viz:has(> .layers) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
+  /* Карточки сравнения, слои и переписка выше экрана: кнопки и текст шага прилипают к низу, пока видна схема. */
+  .viz:has(table.cmp) > .stepper, .viz:has(> .layers) > .stepper, .viz:has(> .scene) > .stepper { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding-block: 10px; border-top: 1px solid var(--line); }
 }
 
 /* ---------- Поток со стрелками ---------- */
@@ -310,6 +310,7 @@ main > .viz { max-width: var(--vizw); margin-inline: auto; }
   border-radius: 8px; border: 1.25px solid var(--c, var(--text)); background: var(--c-soft, transparent);
   transition: opacity .35s;
 }
+.part .flow > li + li { margin-top: 0; } /* иначе отступ списка сдвигает все, кроме первого */
 .flow > li.key { border-width: 2px; }
 .flow > li > b { font-size: .95rem; font-weight: 600; line-height: 1.25; }
 .flow > li > small { font-size: .8rem; line-height: 1.3; color: var(--muted); }
@@ -556,6 +557,11 @@ main.site { margin-left: 0; padding-top: 56px; }
       <b>Модуль 4. Контекст в окне агента</b>
       <span class="about">Что агент видит, когда работает, и как это влияет на результат.</span>
       <span class="acts"><a class="btn" href="module-04.html">Открыть</a><a class="get" href="module-04.html" download>Скачать HTML</a></span>
+    </li>
+    <li>
+      <b>Модуль 5. Проверка работы модели</b>
+      <span class="about">Почему код с зелёными тестами всё равно нужно проверять.</span>
+      <span class="acts"><a class="btn" href="module-05.html">Открыть</a><a class="get" href="module-05.html" download>Скачать HTML</a></span>
     </li>
   </ol>
 </main>
